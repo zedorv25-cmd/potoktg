@@ -10837,4 +10837,6 @@
     <string name="PotokCameraFront">Front camera</string>
     <string name="PotokCameraAskOff">Camera choice turned off</string>
     <string name="PotokCameraAskUndo">Undo</string>
+    <string name="PotokCameraChoiceSetting">Camera choice for round videos</string>
+    <string name="PotokCameraChoiceSettingInfo">Show the camera menu when you start recording a round video</string>
 </resources>

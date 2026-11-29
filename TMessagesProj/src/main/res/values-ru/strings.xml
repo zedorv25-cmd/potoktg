@@ -285,4 +285,6 @@
     <string name="PotokCameraFront">Фронтальная камера</string>
     <string name="PotokCameraAskOff">Выбор камеры отключён</string>
     <string name="PotokCameraAskUndo">Вернуть</string>
+    <string name="PotokCameraChoiceSetting">Выбор камеры для видеокружков</string>
+    <string name="PotokCameraChoiceSettingInfo">Показывать меню выбора камеры при записи видеокружка</string>
 </resources>

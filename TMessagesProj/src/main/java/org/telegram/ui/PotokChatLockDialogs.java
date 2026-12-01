@@ -17,21 +17,42 @@ import org.telegram.ui.Components.RLottieImageView;
 
 /**
  * Диалоги установки/снятия пароля на конкретный чат (пункт меню трёх точек
- * в ChatActivity). Пароль общий на все защищённые чаты (PotokChatLock).
+ * в ChatActivity). Пароль на выбор: общий на все защищённые чаты или отдельный
+ * для конкретного чата (PotokChatLock).
  * Ввод — сетка цифр (PotokPinPadView), не клавиатура.
  */
 public class PotokChatLockDialogs {
 
     /**
-     * Если общий пароль уже установлен ранее — просто ставит защиту на этот
-     * чат без повторного ввода пароля (пароль один на все чаты). Если пароля
-     * ещё нет вообще — сначала просит его придумать (два шага: придумать +
-     * повторить, чтобы не ошибиться, ввод не показывается на экране).
+     * Показывает выбор: общий пароль (один на все защищённые чаты) или
+     * отдельный пароль только для этого чата.
      */
     public static void showLockChatFlow(BaseFragment fragment, int currentAccount, long dialogId, Runnable onSuccess) {
         if (fragment == null || fragment.getParentActivity() == null) {
             return;
         }
+        AlertDialog.Builder builder = new AlertDialog.Builder(fragment.getParentActivity());
+        builder.setTitle(LocaleController.getString(R.string.PotokPasswordChoiceTitle));
+        builder.setItems(new CharSequence[]{
+                LocaleController.getString(R.string.PotokPasswordShared),
+                LocaleController.getString(R.string.PotokPasswordOwn)
+        }, (d, which) -> {
+            if (which == 0) {
+                lockWithSharedPassword(fragment, currentAccount, dialogId, onSuccess);
+            } else {
+                showCreatePinDialog(fragment, currentAccount, dialogId, true, onSuccess);
+            }
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        fragment.showDialog(builder.create());
+    }
+
+    /**
+     * Если общий пароль уже установлен ранее - просто ставит защиту на этот
+     * чат без повторного ввода. Если общего пароля ещё нет - сначала просит его
+     * придумать (два шага: придумать + повторить).
+     */
+    private static void lockWithSharedPassword(BaseFragment fragment, int currentAccount, long dialogId, Runnable onSuccess) {
         if (PotokChatLock.hasPassword()) {
             PotokChatLock.lockDialog(currentAccount, dialogId);
             showSimpleBulletin(fragment, LocaleController.getString(R.string.PotokChatPasswordSet));
@@ -40,10 +61,10 @@ public class PotokChatLockDialogs {
             }
             return;
         }
-        showCreatePinDialog(fragment, currentAccount, dialogId, onSuccess);
+        showCreatePinDialog(fragment, currentAccount, dialogId, false, onSuccess);
     }
 
-    private static void showCreatePinDialog(BaseFragment fragment, int currentAccount, long dialogId, Runnable onSuccess) {
+    private static void showCreatePinDialog(BaseFragment fragment, int currentAccount, long dialogId, boolean ownPassword, Runnable onSuccess) {
         Context context = fragment.getParentActivity();
         if (context == null) {
             return;
@@ -78,7 +99,11 @@ public class PotokChatLockDialogs {
                 pinPadView.setTitle(LocaleController.getString(R.string.PotokRepeatChatPassword));
             } else {
                 if (pin.equals(firstPin[0])) {
-                    PotokChatLock.setPassword(pin);
+                    if (ownPassword) {
+                        PotokChatLock.setOwnPassword(dialogId, pin);
+                    } else {
+                        PotokChatLock.setPassword(pin);
+                    }
                     PotokChatLock.lockDialog(currentAccount, dialogId);
                     dialog.dismiss();
                     showSimpleBulletin(fragment, LocaleController.getString(R.string.PotokChatPasswordSet));

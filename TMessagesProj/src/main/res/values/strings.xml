@@ -10839,4 +10839,7 @@
     <string name="PotokCameraAskUndo">Undo</string>
     <string name="PotokCameraChoiceSetting">Camera choice for round videos</string>
     <string name="PotokCameraChoiceSettingInfo">Show the camera menu when you start recording a round video</string>
+    <string name="PotokPasswordChoiceTitle">Password for this chat</string>
+    <string name="PotokPasswordShared">Shared password for all chats</string>
+    <string name="PotokPasswordOwn">Separate password for this chat</string>
 </resources>

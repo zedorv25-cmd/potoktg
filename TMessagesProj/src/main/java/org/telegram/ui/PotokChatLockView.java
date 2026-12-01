@@ -34,6 +34,7 @@ public class PotokChatLockView extends FrameLayout {
     private final RLottieImageView imageView;
     private final PotokPinPadView pinPadView;
     private Delegate delegate;
+    private long dialogId;
 
     public PotokChatLockView(Context context) {
         super(context);
@@ -50,7 +51,7 @@ public class PotokChatLockView extends FrameLayout {
         pinPadView = new PotokPinPadView(context);
         pinPadView.setTitle(LocaleController.getString(R.string.PotokChatLockedTitle));
         pinPadView.setListener(pin -> {
-            if (PotokChatLock.checkPassword(pin)) {
+            if (PotokChatLock.checkPassword(dialogId, pin)) {
                 pinPadView.reset(false);
                 hide();
                 if (delegate != null) {
@@ -67,6 +68,14 @@ public class PotokChatLockView extends FrameLayout {
 
     public void setDelegate(Delegate delegate) {
         this.delegate = delegate;
+    }
+
+    /**
+     * Чат, который защищает этот оверлей (нужен, чтобы проверять общий или
+     * отдельный пароль именно этого чата).
+     */
+    public void setDialogId(long dialogId) {
+        this.dialogId = dialogId;
     }
 
     /**

@@ -8811,6 +8811,7 @@ public class ChatActivity extends BaseFragment implements
         Timer.finish(t);
 
         potokChatLockView = new PotokChatLockView(context);
+        potokChatLockView.setDialogId(dialog_id);
         potokChatLockView.setDelegate(() -> {
             // при верном PIN возвращаем шапку чата обратно
             potokSetHeaderVisible(true);

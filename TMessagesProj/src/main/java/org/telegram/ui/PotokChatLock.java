@@ -77,6 +77,70 @@ public class PotokChatLock {
         }
     }
 
+    private static final String KEY_OWN_HASH_PREFIX = "ownHash_";
+    private static final String KEY_OWN_SALT_PREFIX = "ownSalt_";
+
+    /**
+     * Есть ли у этого чата собственный (отдельный) пароль.
+     */
+    public static boolean hasOwnPassword(long dialogId) {
+        return getPrefs().getString(KEY_OWN_HASH_PREFIX + dialogId, "").length() > 0;
+    }
+
+    /**
+     * Проверка пароля для конкретного чата: если у чата есть собственный пароль,
+     * сверяем с ним, иначе с общим.
+     */
+    public static boolean checkPassword(long dialogId, String password) {
+        if (!hasOwnPassword(dialogId)) {
+            return checkPassword(password);
+        }
+        if (password == null) {
+            return false;
+        }
+        SharedPreferences prefs = getPrefs();
+        String storedHash = prefs.getString(KEY_OWN_HASH_PREFIX + dialogId, "");
+        String storedSaltString = prefs.getString(KEY_OWN_SALT_PREFIX + dialogId, "");
+        if (storedHash.length() == 0 || storedSaltString.length() == 0) {
+            return false;
+        }
+        try {
+            byte[] salt = android.util.Base64.decode(storedSaltString, android.util.Base64.DEFAULT);
+            String hash = Utilities.bytesToHex(hash(password, salt));
+            return storedHash.equals(hash);
+        } catch (Exception e) {
+            FileLog.e(e);
+            return false;
+        }
+    }
+
+    /**
+     * Задаёт отдельный пароль только для этого чата (общий пароль не трогает).
+     */
+    public static void setOwnPassword(long dialogId, String password) {
+        if (password == null || password.length() == 0) {
+            return;
+        }
+        try {
+            byte[] salt = new byte[16];
+            Utilities.random.nextBytes(salt);
+            String hash = Utilities.bytesToHex(hash(password, salt));
+            getPrefs().edit()
+                    .putString(KEY_OWN_HASH_PREFIX + dialogId, hash)
+                    .putString(KEY_OWN_SALT_PREFIX + dialogId, android.util.Base64.encodeToString(salt, android.util.Base64.DEFAULT))
+                    .apply();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    public static void removeOwnPassword(long dialogId) {
+        getPrefs().edit()
+                .remove(KEY_OWN_HASH_PREFIX + dialogId)
+                .remove(KEY_OWN_SALT_PREFIX + dialogId)
+                .apply();
+    }
+
     /**
      * Устанавливает (или переустанавливает) общий пароль. Не трогает список
      * уже защищённых чатов — только сам пароль.
@@ -130,6 +194,7 @@ public class PotokChatLock {
         Set<String> ids = new HashSet<>(prefs.getStringSet(KEY_LOCKED_IDS, new HashSet<>()));
         ids.remove(String.valueOf(dialogId));
         prefs.edit().putStringSet(KEY_LOCKED_IDS, ids).apply();
+        removeOwnPassword(dialogId);
         try {
             MessagesController.getNotificationsSettings(currentAccount)
                     .edit()

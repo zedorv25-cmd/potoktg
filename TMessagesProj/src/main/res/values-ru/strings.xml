@@ -287,4 +287,7 @@
     <string name="PotokCameraAskUndo">Вернуть</string>
     <string name="PotokCameraChoiceSetting">Выбор камеры для видеокружков</string>
     <string name="PotokCameraChoiceSettingInfo">Показывать меню выбора камеры при записи видеокружка</string>
+    <string name="PotokPasswordChoiceTitle">Пароль для этого чата</string>
+    <string name="PotokPasswordShared">Общий пароль для всех чатов</string>
+    <string name="PotokPasswordOwn">Отдельный пароль для этого чата</string>
 </resources>

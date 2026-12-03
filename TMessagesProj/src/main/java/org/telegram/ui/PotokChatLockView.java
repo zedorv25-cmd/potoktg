@@ -1,11 +1,21 @@
 package org.telegram.ui;
 
+import static org.telegram.messenger.AndroidUtilities.dp;
+
 import android.content.Context;
 import android.view.Gravity;
+import android.util.TypedValue;
+import android.view.View;
+import android.widget.TextView;
 import android.widget.FrameLayout;
 
+import java.util.Locale;
+
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RLottieImageView;
 
@@ -35,6 +45,13 @@ public class PotokChatLockView extends FrameLayout {
     private final PotokPinPadView pinPadView;
     private Delegate delegate;
     private long dialogId;
+    private View lockoutBlocker;
+    private final Runnable lockoutTick = new Runnable() {
+        @Override
+        public void run() {
+            updateLockout();
+        }
+    };
 
     public PotokChatLockView(Context context) {
         super(context);
@@ -52,16 +69,34 @@ public class PotokChatLockView extends FrameLayout {
         pinPadView.setTitle(LocaleController.getString(R.string.PotokChatLockedTitle));
         pinPadView.setListener(pin -> {
             if (PotokChatLock.checkPassword(dialogId, pin)) {
+                PotokChatLock.resetFailures(dialogId);
                 pinPadView.reset(false);
                 hide();
                 if (delegate != null) {
                     delegate.onUnlocked();
                 }
             } else {
+                PotokChatLock.registerFailure(dialogId);
                 pinPadView.reset(true);
+                updateLockout();
             }
         });
         addView(pinPadView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 175, 0, 0));
+
+        // Невидимая накладка поверх сетки цифр: гасит нажатия, пока идёт пауза после неверных вводов.
+        lockoutBlocker = new View(context);
+        lockoutBlocker.setClickable(true);
+        lockoutBlocker.setVisibility(GONE);
+        addView(lockoutBlocker, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP, 0, 175, 0, 0));
+
+        // «Забыли пароль?» - добавлено после накладки, чтобы нажималось и во время паузы.
+        TextView forgotView = new TextView(context);
+        forgotView.setText(LocaleController.getString(R.string.PotokForgotPassword));
+        forgotView.setTextColor(0xff6ab3f3);
+        forgotView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        forgotView.setPadding(dp(16), dp(12), dp(16), dp(12));
+        forgotView.setOnClickListener(v -> showForgotPasswordDialog());
+        addView(forgotView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 0, 0, 36));
 
         setVisibility(GONE);
     }
@@ -88,10 +123,56 @@ public class PotokChatLockView extends FrameLayout {
         setAlpha(1f);
         pinPadView.reset(false);
         bringToFront();
+        updateLockout();
     }
 
     public void hide() {
+        removeCallbacks(lockoutTick);
         setVisibility(GONE);
+    }
+
+    /**
+     * Если для чата идёт пауза после неверных вводов - показывает таймер и блокирует
+     * ввод, иначе возвращает обычный заголовок.
+     */
+    private void updateLockout() {
+        removeCallbacks(lockoutTick);
+        long remaining = PotokChatLock.getLockoutRemainingMs(dialogId);
+        if (remaining > 0) {
+            lockoutBlocker.setVisibility(VISIBLE);
+            pinPadView.setAlpha(0.4f);
+            long seconds = (remaining + 999) / 1000;
+            String time = String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60);
+            pinPadView.setTitle(LocaleController.formatString(R.string.PotokChatLockTooManyAttempts, time));
+            postDelayed(lockoutTick, 1000);
+        } else {
+            lockoutBlocker.setVisibility(GONE);
+            pinPadView.setAlpha(1f);
+            pinPadView.setTitle(LocaleController.getString(R.string.PotokChatLockedTitle));
+        }
+    }
+
+    /**
+     * Сброс забытого пароля: выход из аккаунта и новый вход по номеру телефона.
+     * Защита чатов ЭТОГО аккаунта снимается, другие аккаунты не затрагиваются.
+     */
+    private void showForgotPasswordDialog() {
+        final int account = UserConfig.selectedAccount;
+        AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
+        builder.setTitle(LocaleController.getString(R.string.PotokForgotPassword));
+        builder.setMessage(LocaleController.getString(R.string.PotokForgotPasswordMessage));
+        builder.setPositiveButton(LocaleController.getString(R.string.PotokForgotPasswordLogout), (dialog, which) -> {
+            PotokChatLock.resetAccount(account);
+            MessagesController.getInstance(account).performLogout(1);
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        builder.create().show();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        removeCallbacks(lockoutTick);
+        super.onDetachedFromWindow();
     }
 
     @Override

@@ -290,4 +290,8 @@
     <string name="PotokPasswordChoiceTitle">Пароль для этого чата</string>
     <string name="PotokPasswordShared">Общий пароль для всех чатов</string>
     <string name="PotokPasswordOwn">Отдельный пароль для этого чата</string>
+    <string name="PotokChatLockTooManyAttempts">Слишком много попыток. Повторите через %1$s</string>
+    <string name="PotokForgotPassword">Забыли пароль?</string>
+    <string name="PotokForgotPasswordMessage">Чтобы сбросить пароли, выйдите из этого аккаунта и войдите заново по номеру телефона. Пароли на чатах этого аккаунта будут удалены, секретные чаты на этом устройстве пропадут.</string>
+    <string name="PotokForgotPasswordLogout">Выйти и сбросить</string>
 </resources>

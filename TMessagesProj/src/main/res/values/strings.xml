@@ -10842,4 +10842,8 @@
     <string name="PotokPasswordChoiceTitle">Password for this chat</string>
     <string name="PotokPasswordShared">Shared password for all chats</string>
     <string name="PotokPasswordOwn">Separate password for this chat</string>
+    <string name="PotokChatLockTooManyAttempts">Too many attempts. Try again in %1$s</string>
+    <string name="PotokForgotPassword">Forgot password?</string>
+    <string name="PotokForgotPasswordMessage">To reset the chat passwords, log out of this account and log in again with your phone number. Passwords on this account\'s chats will be removed, and secret chats on this device will be lost.</string>
+    <string name="PotokForgotPasswordLogout">Log out and reset</string>
 </resources>

@@ -100,7 +100,7 @@ public class PotokChatLockDialogs {
             } else {
                 if (pin.equals(firstPin[0])) {
                     if (ownPassword) {
-                        PotokChatLock.setOwnPassword(dialogId, pin);
+                        PotokChatLock.setOwnPassword(currentAccount, dialogId, pin);
                     } else {
                         PotokChatLock.setPassword(pin);
                     }

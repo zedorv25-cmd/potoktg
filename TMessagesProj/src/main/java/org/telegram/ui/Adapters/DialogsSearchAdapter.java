@@ -51,6 +51,7 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.DialogCell;
+import org.telegram.ui.PotokChatLock;
 import org.telegram.ui.Cells.GraySectionCell;
 import org.telegram.ui.Cells.HashtagSearchCell;
 import org.telegram.ui.Cells.HintDialogCell;
@@ -282,7 +283,25 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         }
     }
 
+    // typefeed: чаты под паролем не показываются в поиске вообще (ни по названию, ни по сообщениям)
+    private boolean potokIsLockedObject(Object obj) {
+        long id;
+        if (obj instanceof TLRPC.User) {
+            id = ((TLRPC.User) obj).id;
+        } else if (obj instanceof TLRPC.Chat) {
+            id = -((TLRPC.Chat) obj).id;
+        } else if (obj instanceof TLRPC.EncryptedChat) {
+            id = DialogObject.makeEncryptedDialogId(((TLRPC.EncryptedChat) obj).id);
+        } else {
+            return false;
+        }
+        return PotokChatLock.isLocked(currentAccount, id);
+    }
+
     private boolean filter(Object obj) {
+        if (potokIsLockedObject(obj)) {
+            return false;
+        }
         if (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT) {
             return true;
         }
@@ -466,6 +485,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                         for (int a = 0; a < res.messages.size(); a++) {
                             TLRPC.Message message = res.messages.get(a);
                             long did = MessageObject.getDialogId(message);
+                            if (PotokChatLock.isLocked(currentAccount, did)) {
+                                continue;
+                            }
                             int maxId = MessagesController.getInstance(currentAccount).deletedHistory.get(did);
                             if (maxId != 0 && message.id <= maxId) {
                                 continue;
@@ -624,6 +646,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                         for (int a = 0; a < res.messages.size(); a++) {
                             TLRPC.Message message = res.messages.get(a);
                             long did = MessageObject.getDialogId(message);
+                            if (PotokChatLock.isLocked(currentAccount, did)) {
+                                continue;
+                            }
                             int maxId = MessagesController.getInstance(currentAccount).deletedHistory.get(did);
                             if (maxId != 0 && message.id <= maxId) {
                                 continue;
@@ -992,6 +1017,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             for (int i = 0; i < result.size(); ++i) {
                 if (!filter(result.get(i))) {
                     result.remove(i);
+                    if (i < names.size()) {
+                        names.remove(i);
+                    }
                     i--;
                 }
             }

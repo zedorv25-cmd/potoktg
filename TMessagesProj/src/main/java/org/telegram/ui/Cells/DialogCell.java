@@ -2536,8 +2536,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
         }
         if (PotokChatLock.isLocked(currentDialogId)) {
-            messageString = getString(R.string.PotokChatLockedTitle);
+            messageString = Emoji.replaceEmoji("\uD83D\uDD12 " + getString(R.string.PotokChatLockedTitle), Theme.dialogs_messagePaint[paintIndex].getFontMetricsInt(), false);
             messageNameString = null;
+            thumbsCount = 0;
         }
         messageWidth = Math.max(dp(12), messageWidth);
         buttonTop = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? 58 : 62);

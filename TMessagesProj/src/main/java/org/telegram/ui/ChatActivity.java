@@ -17968,6 +17968,10 @@ public class ChatActivity extends BaseFragment implements
                     } else {
                         showSearchAsIcon = false;
                     }
+                } else if (!inPreviewMode && searchIconItem != null && chatMode == 0 && (threadMessageId == 0 || isTopic) && !UserObject.isBotForumWithEditableTopics(currentUser)) {
+                    // typefeed: лупа на верхней панели во всех чатах; в личных чатах она вытесняет кнопку звонка (звонок остаётся в меню)
+                    showSearchAsIcon = true;
+                    showAudioCallAsIcon = false;
                 } /*else if (chatMode == MODE_SUGGESTIONS) {
                     showSearchAsIcon = true;
                 }*/ else {
@@ -17986,7 +17990,7 @@ public class ChatActivity extends BaseFragment implements
                     if (!actionBar.isSearchFieldVisible() && searchIconItem != null) {
                         searchIconItem.setVisibility(View.VISIBLE);
                     }
-                    if (headerItem != null) {
+                    if (headerItem != null && currentUser != null && currentUser.self) {
                         headerItem.hideSubItem(search);
                     }
                 } else {
@@ -23458,7 +23462,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 if (headerItem != null) {
-                    showAudioCallAsIcon = userInfo.phone_calls_available && !inPreviewMode;
+                    showAudioCallAsIcon = userInfo.phone_calls_available && !inPreviewMode && !showSearchAsIcon;
                     if (avatarContainer != null) {
                         avatarContainer.setTitleExpand(showAudioCallAsIcon);
                     }

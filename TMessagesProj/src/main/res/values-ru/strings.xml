@@ -294,4 +294,8 @@
     <string name="PotokForgotPassword">Забыли пароль?</string>
     <string name="PotokForgotPasswordMessage">Чтобы сбросить пароли, выйдите из этого аккаунта и войдите заново по номеру телефона. Пароли на чатах этого аккаунта будут удалены, секретные чаты на этом устройстве пропадут.</string>
     <string name="PotokForgotPasswordLogout">Выйти и сбросить</string>
+    <string name="PotokPasswordSharedShort">Общий пароль</string>
+    <string name="PotokPasswordSharedInfo">Один на все защищённые чаты</string>
+    <string name="PotokPasswordOwnShort">Отдельный пароль</string>
+    <string name="PotokPasswordOwnInfo">Только для этого чата</string>
 </resources>

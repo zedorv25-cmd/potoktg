@@ -3,6 +3,7 @@ package org.telegram.ui;
 import android.app.Dialog;
 import android.content.Context;
 import android.view.Gravity;
+import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -12,6 +13,7 @@ import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RLottieImageView;
 
@@ -23,14 +25,46 @@ import org.telegram.ui.Components.RLottieImageView;
  */
 public class PotokChatLockDialogs {
 
+    public static void showLockChatFlow(BaseFragment fragment, int currentAccount, long dialogId, Runnable onSuccess) {
+        showLockChatFlow(fragment, currentAccount, dialogId, null, onSuccess);
+    }
+
     /**
      * Показывает выбор: общий пароль (один на все защищённые чаты) или
-     * отдельный пароль только для этого чата.
+     * отдельный пароль только для этого чата. Меню в стиле меню выбора камеры:
+     * фон размыт, карточка у кнопки трёх точек (anchor).
      */
-    public static void showLockChatFlow(BaseFragment fragment, int currentAccount, long dialogId, Runnable onSuccess) {
+    public static void showLockChatFlow(BaseFragment fragment, int currentAccount, long dialogId, View anchor, Runnable onSuccess) {
         if (fragment == null || fragment.getParentActivity() == null) {
             return;
         }
+        View scrimView = anchor != null ? anchor : fragment.getActionBar();
+        if (scrimView == null) {
+            showLockChatFlowFallback(fragment, currentAccount, dialogId, onSuccess);
+            return;
+        }
+        ItemOptions options = ItemOptions.makeOptions(fragment, scrimView);
+        options.setBlur(true);
+        options.addText(LocaleController.getString(R.string.PotokPasswordChoiceTitle), 13);
+        options.add(R.drawable.msg_secret, LocaleController.getString(R.string.PotokPasswordSharedShort), () -> {
+            lockWithSharedPassword(fragment, currentAccount, dialogId, onSuccess);
+        });
+        if (options.getLast() != null) {
+            options.getLast().setSubtext(LocaleController.getString(R.string.PotokPasswordSharedInfo));
+        }
+        options.add(R.drawable.msg_pin_code, LocaleController.getString(R.string.PotokPasswordOwnShort), () -> {
+            showCreatePinDialog(fragment, currentAccount, dialogId, true, onSuccess);
+        });
+        if (options.getLast() != null) {
+            options.getLast().setSubtext(LocaleController.getString(R.string.PotokPasswordOwnInfo));
+        }
+        options.show();
+    }
+
+    /**
+     * Запасной простой список (если не к чему привязать меню).
+     */
+    private static void showLockChatFlowFallback(BaseFragment fragment, int currentAccount, long dialogId, Runnable onSuccess) {
         AlertDialog.Builder builder = new AlertDialog.Builder(fragment.getParentActivity());
         builder.setTitle(LocaleController.getString(R.string.PotokPasswordChoiceTitle));
         builder.setItems(new CharSequence[]{

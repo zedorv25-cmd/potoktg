@@ -4004,7 +4004,7 @@ public class ChatActivity extends BaseFragment implements
                     if (PotokChatLock.isLocked(dialog_id)) {
                         PotokChatLockDialogs.showUnlockChatConfirm(ChatActivity.this, currentAccount, dialog_id, updateMenuText);
                     } else {
-                        PotokChatLockDialogs.showLockChatFlow(ChatActivity.this, currentAccount, dialog_id, updateMenuText);
+                        PotokChatLockDialogs.showLockChatFlow(ChatActivity.this, currentAccount, dialog_id, headerItem, updateMenuText);
                     }
                 }
             }

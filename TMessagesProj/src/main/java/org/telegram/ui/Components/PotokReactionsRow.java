@@ -1,0 +1,248 @@
+package org.telegram.ui.Components;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.core.graphics.ColorUtils;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.Emoji;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.UserConfig;
+import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.Reactions.ReactionsEffectOverlay;
+import org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble;
+
+import java.util.ArrayList;
+import java.util.Collections;
+
+/** Один ряд реакций поста в ленте: по убыванию числа, не влезающие не показываются. */
+public class PotokReactionsRow extends ViewGroup {
+
+    private final Theme.ResourcesProvider resourcesProvider;
+    private MessageObject message;
+    private BaseFragment fragment;
+    private Runnable openPost;
+    private boolean sending;
+
+    public PotokReactionsRow(Context context, Theme.ResourcesProvider resourcesProvider) {
+        super(context);
+        this.resourcesProvider = resourcesProvider;
+    }
+
+    public void set(MessageObject messageObject, BaseFragment baseFragment, Runnable onPaid) {
+        message = messageObject;
+        fragment = baseFragment;
+        openPost = onPaid;
+        sending = false;
+        removeAllViews();
+        TLRPC.TL_messageReactions reactions = message.messageOwner.reactions;
+        if (reactions != null && reactions.results != null) {
+            ArrayList<TLRPC.ReactionCount> sorted = new ArrayList<>(reactions.results);
+            Collections.sort(sorted, (a, b) -> Integer.compare(b.count, a.count));
+            for (TLRPC.ReactionCount count : sorted) {
+                if (count.count > 0) {
+                    addView(new Pill(getContext(), count));
+                }
+            }
+        }
+        setVisibility(getChildCount() > 0 ? VISIBLE : GONE);
+    }
+
+    private void refresh() {
+        for (int i = 0; i < getChildCount(); i++) {
+            ((Pill) getChildAt(i)).update();
+        }
+        requestLayout();
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        int height = AndroidUtilities.dp(34);
+        for (int i = 0; i < getChildCount(); i++) {
+            getChildAt(i).measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+        }
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), height);
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        int x = 0;
+        boolean full = false;
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            int w = child.getMeasuredWidth();
+            full = full || x + w > r - l;
+            if (full) {
+                child.layout(0, 0, 0, 0);
+            } else {
+                child.layout(x, 0, x + w, b - t);
+                x += w + AndroidUtilities.dp(6);
+            }
+        }
+    }
+
+    private void toggle(Pill pill) {
+        TLRPC.ReactionCount tapped = pill.count;
+        if (tapped.reaction instanceof TLRPC.TL_reactionPaid) {
+            openPost.run();
+            return;
+        }
+        if (sending || message == null || fragment == null) {
+            return;
+        }
+        final MessageObject target = message;
+        final int account = target.currentAccount;
+        final TLRPC.TL_messageReactions reactions = target.messageOwner.reactions;
+
+        ArrayList<TLRPC.ReactionCount> mine = new ArrayList<>();
+        for (TLRPC.ReactionCount c : reactions.results) {
+            if (c.chosen && c != tapped && !(c.reaction instanceof TLRPC.TL_reactionPaid)) {
+                mine.add(c);
+            }
+        }
+        Collections.sort(mine, (a, b) -> Integer.compare(a.chosen_order, b.chosen_order));
+
+        final ArrayList<TLRPC.ReactionCount> changed = new ArrayList<>();
+        final ArrayList<Boolean> oldChosen = new ArrayList<>();
+        final ArrayList<Integer> oldCount = new ArrayList<>();
+        final boolean adding = !tapped.chosen;
+        if (adding) {
+            int max = Math.max(1, MessagesController.getInstance(account).getMaxUserReactionsCount());
+            while (mine.size() >= max) {
+                TLRPC.ReactionCount old = mine.remove(0);
+                changed.add(old);
+                oldChosen.add(old.chosen);
+                oldCount.add(old.count);
+                old.chosen = false;
+                old.count--;
+            }
+        }
+        changed.add(tapped);
+        oldChosen.add(tapped.chosen);
+        oldCount.add(tapped.count);
+        tapped.chosen = adding;
+        tapped.count += adding ? 1 : -1;
+        if (adding) {
+            tapped.chosen_order = mine.isEmpty() ? 0 : mine.get(mine.size() - 1).chosen_order + 1;
+            mine.add(tapped);
+        }
+        refresh();
+
+        TLRPC.TL_messages_sendReaction req = new TLRPC.TL_messages_sendReaction();
+        req.peer = MessagesController.getInstance(account).getInputPeer(target.getDialogId());
+        req.msg_id = target.getId();
+        for (TLRPC.ReactionCount c : mine) {
+            req.reaction.add(c.reaction);
+            req.flags |= 1;
+        }
+
+        if (adding) {
+            performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+            ReactionsEffectOverlay.show(fragment, null, pill.icon, null,
+                    pill.icon.getLeft(), pill.icon.getTop(),
+                    ReactionsLayoutInBubble.VisibleReaction.fromTL(tapped.reaction),
+                    account, ReactionsEffectOverlay.SHORT_ANIMATION);
+            ReactionsEffectOverlay.startAnimation();
+        }
+
+        sending = true;
+        ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
+            if (response != null) {
+                MessagesController.getInstance(account).processUpdates((TLRPC.Updates) response, false);
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                if (error != null) {
+                    for (int i = 0; i < changed.size(); i++) {
+                        changed.get(i).chosen = oldChosen.get(i);
+                        changed.get(i).count = oldCount.get(i);
+                    }
+                }
+                if (message == target) {
+                    sending = false;
+                    refresh();
+                }
+            });
+        });
+    }
+
+    private class Pill extends LinearLayout {
+        final TLRPC.ReactionCount count;
+        final Icon icon;
+        private final TextView number;
+
+        Pill(Context context, TLRPC.ReactionCount count) {
+            super(context);
+            this.count = count;
+            setGravity(Gravity.CENTER_VERTICAL);
+            setPadding(AndroidUtilities.dp(10), 0, AndroidUtilities.dp(10), 0);
+            icon = new Icon(context, count.reaction);
+            addView(icon, LayoutHelper.createLinear(20, 20, 0, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
+            number = new TextView(context);
+            number.setTextSize(14);
+            number.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+            addView(number, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, Gravity.CENTER_VERTICAL));
+            setOnClickListener(v -> toggle(this));
+            update();
+        }
+
+        void update() {
+            number.setText(LocaleController.formatShortNumber(Math.max(0, count.count), null));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(AndroidUtilities.dp(17));
+            bg.setColor(count.chosen
+                    ? ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider), 0x66)
+                    : ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 0x14));
+            setBackground(bg);
+        }
+    }
+
+    private static class Icon extends View {
+        private Drawable emoji;
+        private AnimatedEmojiDrawable custom;
+
+        Icon(Context context, TLRPC.Reaction reaction) {
+            super(context);
+            if (reaction instanceof TLRPC.TL_reactionCustomEmoji) {
+                custom = AnimatedEmojiDrawable.make(UserConfig.selectedAccount, AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, ((TLRPC.TL_reactionCustomEmoji) reaction).document_id);
+            } else if (reaction instanceof TLRPC.TL_reactionEmoji) {
+                emoji = Emoji.getEmojiBigDrawable(((TLRPC.TL_reactionEmoji) reaction).emoticon);
+            } else {
+                emoji = Emoji.getEmojiBigDrawable("\u2B50");
+            }
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (custom != null) custom.addView(this);
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            if (custom != null) custom.removeView(this);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            Drawable d = custom != null ? custom : emoji;
+            if (d != null) {
+                d.setBounds(0, 0, getWidth(), getHeight());
+                d.draw(canvas);
+            }
+        }
+    }
+}

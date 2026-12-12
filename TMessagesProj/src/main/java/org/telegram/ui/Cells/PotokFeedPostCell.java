@@ -437,8 +437,7 @@ public class PotokFeedPostCell extends LinearLayout {
     // --- Футер ---
     private final ImageView viewsIcon;
     private final TextView viewsView;
-    private final ReactionEmojiView reactionEmojiView;
-    private final TextView reactionView;
+    private final org.telegram.ui.Components.PotokReactionsRow reactionsRow;
     private final LinearLayout commentsRow;
     private final TextView commentsView;
     private boolean commentsLoading = false;
@@ -521,14 +520,13 @@ public class PotokFeedPostCell extends LinearLayout {
         android.graphics.drawable.GradientDrawable cardBg = new android.graphics.drawable.GradientDrawable();
         int cardColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         cardBg.setColor(cardColor);
-        cardBg.setCornerRadius(AndroidUtilities.dp(12));
+        cardBg.setCornerRadius(AndroidUtilities.dp(16));
         // Фикс: раньше обводка бралась из key_divider, который в тёмной теме почти
         // сливается с фоном карточки — контраста почти не было. Теперь цвет обводки
         // считается как смешение фона карточки с белым (в тёмной теме) или чёрным
         // (в светлой) на фиксированный процент — контраст гарантирован в любой теме.
         boolean isDark = Theme.isCurrentThemeDark();
         int borderColor = androidx.core.graphics.ColorUtils.blendARGB(cardColor, isDark ? Color.WHITE : Color.BLACK, isDark ? 0.22f : 0.14f);
-        cardBg.setStroke(AndroidUtilities.dp(1), borderColor);
         setBackground(cardBg);
         // Дочерние вью (шапка с квадратными углами) обрезаются по той же скруглённой
         // форме — иначе углы headerRow торчали бы за пределы скруглённой карточки.
@@ -536,7 +534,7 @@ public class PotokFeedPostCell extends LinearLayout {
         setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override
             public void getOutline(View view, android.graphics.Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), AndroidUtilities.dp(12));
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), AndroidUtilities.dp(16));
             }
         });
 
@@ -554,12 +552,7 @@ public class PotokFeedPostCell extends LinearLayout {
         headerRow.setOrientation(HORIZONTAL);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
         headerRow.setPadding(dp(12), dp(12), dp(8), dp(10));
-        android.graphics.drawable.GradientDrawable headerBg = new android.graphics.drawable.GradientDrawable();
-        headerBg.setColor(Theme.getColor(Theme.key_graySection, resourcesProvider));
-        float topRadius = AndroidUtilities.dp(12);
-        headerBg.setCornerRadii(new float[]{topRadius, topRadius, topRadius, topRadius, 0, 0, 0, 0});
-        headerRow.setBackground(headerBg);
-        addView(headerRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 1, 1, 1, 0));
+        addView(headerRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         avatarView = new BackupImageView(context);
         avatarView.setRoundRadius(dp(18));
@@ -587,7 +580,18 @@ public class PotokFeedPostCell extends LinearLayout {
         timeView = new TextView(context);
         timeView.setTextSize(13);
         timeView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
-        titleColumn.addView(timeView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        LinearLayout timeRow = new LinearLayout(context);
+        timeRow.setGravity(Gravity.CENTER_VERTICAL);
+        titleColumn.addView(timeRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        timeRow.addView(timeView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, Gravity.CENTER_VERTICAL, 0, 0, 10, 0));
+        viewsIcon = new ImageView(context);
+        viewsIcon.setImageResource(org.telegram.messenger.R.drawable.msg_views);
+        viewsIcon.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+        timeRow.addView(viewsIcon, LayoutHelper.createLinear(16, 16, 0, Gravity.CENTER_VERTICAL, 0, 0, 4, 0));
+        viewsView = new TextView(context);
+        viewsView.setTextSize(13);
+        viewsView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+        timeRow.addView(viewsView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, Gravity.CENTER_VERTICAL));
 
         // --- Кнопка "переслать" (быстрая пересылка одним тапом) ---
         // Ставится ЛЕВЕЕ кнопки "три точки", тот же размер/стиль кружка. По тапу
@@ -600,9 +604,11 @@ public class PotokFeedPostCell extends LinearLayout {
         forwardButton.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
         forwardButton.setScaleType(ImageView.ScaleType.CENTER);
         forwardButton.setPadding(dp(8), dp(8), dp(8), dp(8));
-        forwardButton.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), Theme.RIPPLE_MASK_CIRCLE_20DP));
+        forwardButton.setBackground(Theme.createSimpleSelectorCircleDrawable(dp(36),
+            androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 0x14),
+            Theme.getColor(Theme.key_listSelector, resourcesProvider)));
         forwardButton.setOnClickListener(v -> openForwardDialog(false));
-        headerRow.addView(forwardButton, LayoutHelper.createLinear(40, 40, Gravity.CENTER_VERTICAL));
+        headerRow.addView(forwardButton, LayoutHelper.createLinear(36, 36, Gravity.CENTER_VERTICAL));
 
         // --- Кнопка меню ---
         // Фикс: раньше это был текстовый символ "⋮" с неровными отступами (8/4) —
@@ -637,7 +643,11 @@ public class PotokFeedPostCell extends LinearLayout {
         expandButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
         expandButton.setText("ещё");
         expandButton.setVisibility(GONE);
-        expandButton.setPadding(dp(12), dp(2), dp(12), 0);
+        expandButton.setPadding(dp(16), dp(5), dp(16), dp(5));
+        android.graphics.drawable.GradientDrawable expandBg = new android.graphics.drawable.GradientDrawable();
+        expandBg.setCornerRadius(dp(15));
+        expandBg.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 0x14));
+        expandButton.setBackground(expandBg);
         expandButton.setOnClickListener(v -> {
             isExpanded = !isExpanded;
             // Плавная анимация вместо мгновенного скачка: TransitionManager сам
@@ -661,7 +671,7 @@ public class PotokFeedPostCell extends LinearLayout {
             }
             requestLayout();
         });
-        addView(expandButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+        addView(expandButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 12, 8, 12, 0));
 
         // --- Карусель ---
         carouselView = new RecyclerView(context) {
@@ -741,7 +751,7 @@ public class PotokFeedPostCell extends LinearLayout {
         // вообще — отключаем её полностью, чтобы старый holder убирался сразу,
         // без анимационного окна перекрытия.
         carouselView.setItemAnimator(null);
-        addView(carouselView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, MIN_MEDIA_HEIGHT_DP, 1, 10, 1, 0));
+        addView(carouselView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, MIN_MEDIA_HEIGHT_DP, 0, 10, 0, 0));
 
         // --- Точки-индикатор ---
         dotsIndicator = new DotsIndicator(context, resourcesProvider);
@@ -1124,46 +1134,20 @@ public class PotokFeedPostCell extends LinearLayout {
         // Фикс: раньше было тесно (иконки 16dp, текст 13sp) и комментарии шли сразу
         // после реакции слева. Теперь — 4 условные колонки: просмотры | реакция |
         // (гибкий отступ) | комментарии — комментарии прижаты к правому краю.
-        LinearLayout footer = new LinearLayout(context);
-        footer.setOrientation(HORIZONTAL);
-        footer.setGravity(Gravity.CENTER_VERTICAL);
-        addView(footer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 12, 12, 12, 14));
-
-        viewsIcon = new ImageView(context);
-        viewsIcon.setImageResource(org.telegram.messenger.R.drawable.msg_views);
-        viewsIcon.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
-        footer.addView(viewsIcon, LayoutHelper.createLinear(20, 20, 0, Gravity.CENTER_VERTICAL, 0, 0, 5, 0));
-
-        viewsView = new TextView(context);
-        viewsView.setTextSize(14);
-        viewsView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
-        footer.addView(viewsView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, Gravity.CENTER_VERTICAL, 0, 0, 18, 0));
-
-        reactionEmojiView = new ReactionEmojiView(context);
-        reactionEmojiView.setVisibility(GONE);
-        footer.addView(reactionEmojiView, LayoutHelper.createLinear(20, 20, 0, Gravity.CENTER_VERTICAL, 0, 0, 4, 0));
-
-        reactionView = new TextView(context);
-        reactionView.setTextSize(14);
-        reactionView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
-        footer.addView(reactionView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, Gravity.CENTER_VERTICAL));
-
-        // Гибкий отступ — толкает блок комментариев к правому краю.
-        View footerSpacer = new View(context);
-        footer.addView(footerSpacer, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+        reactionsRow = new org.telegram.ui.Components.PotokReactionsRow(context, resourcesProvider);
+        reactionsRow.setVisibility(GONE);
+        addView(reactionsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 34, 12, 12, 12, 0));
 
         // --- Комментарии ---
-        // Видна только если у поста есть привязанная группа обсуждений
-        // (messageOwner.replies.comments == true — то же поле, по которому
-        // ChatMessageCell решает, рисовать ли кнопку комментариев в обычном чате).
         commentsRow = new LinearLayout(context);
         commentsRow.setOrientation(HORIZONTAL);
-        commentsRow.setGravity(Gravity.CENTER_VERTICAL);
+        commentsRow.setGravity(Gravity.CENTER);
         commentsRow.setVisibility(GONE);
-        // Увеличенный внутренний паддинг — больше площадь нажатия (жалоба на то,
-        // что тап срабатывает не с первого раза) и больше "воздуха" под пальцем.
-        commentsRow.setPadding(dp(10), dp(8), dp(4), dp(8));
-        footer.addView(commentsRow, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, Gravity.CENTER_VERTICAL));
+        android.graphics.drawable.GradientDrawable commentsBg = new android.graphics.drawable.GradientDrawable();
+        commentsBg.setCornerRadius(dp(12));
+        commentsBg.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider), 0x26));
+        commentsRow.setBackground(commentsBg);
+        addView(commentsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 42, 12, 10, 12, 0));
 
         ImageView commentsIcon = new ImageView(context);
         commentsIcon.setImageResource(org.telegram.messenger.R.drawable.msg_discussion);
@@ -1171,11 +1155,15 @@ public class PotokFeedPostCell extends LinearLayout {
         commentsRow.addView(commentsIcon, LayoutHelper.createLinear(20, 20, 0, Gravity.CENTER_VERTICAL, 0, 0, 5, 0));
 
         commentsView = new TextView(context);
-        commentsView.setTextSize(14);
+        commentsView.setTextSize(15);
+        commentsView.setTypeface(AndroidUtilities.bold());
         commentsView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
         commentsRow.addView(commentsView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, Gravity.CENTER_VERTICAL));
 
         commentsRow.setOnClickListener(v -> openComments());
+
+        // Нижний отступ карточки
+        addView(new View(context), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 12));
 
         // Разделитель убран: раньше был отдельной серой полосой 8dp внутри ячейки,
         // теперь посты — отдельные карточки с отступами снаружи (см. PotokFeedFragment,
@@ -1697,30 +1685,7 @@ public class PotokFeedPostCell extends LinearLayout {
         int views = messageObject.messageOwner != null ? messageObject.messageOwner.views : 0;
         viewsView.setText(views > 0 ? LocaleController.formatShortNumber(views, null) : "0");
 
-        TLRPC.ReactionCount topReaction = getTopReaction(messageObject);
-        if (topReaction != null) {
-            if (topReaction.reaction instanceof TLRPC.TL_reactionCustomEmoji) {
-                // Кастомная эмодзи-реакция — рисуем как стикер через AnimatedEmojiDrawable,
-                // рядом только число (без места под юникод-символ).
-                long documentId = ((TLRPC.TL_reactionCustomEmoji) topReaction.reaction).document_id;
-                reactionEmojiView.setDocumentId(documentId);
-                reactionEmojiView.setVisibility(VISIBLE);
-                reactionView.setText(String.valueOf(topReaction.count));
-            } else {
-                reactionEmojiView.setVisibility(GONE);
-                reactionEmojiView.setDocumentId(0);
-                String emoji = "";
-                if (topReaction.reaction instanceof TLRPC.TL_reactionEmoji) {
-                    emoji = ((TLRPC.TL_reactionEmoji) topReaction.reaction).emoticon;
-                }
-                reactionView.setText(emoji + " " + topReaction.count);
-            }
-            reactionView.setVisibility(VISIBLE);
-        } else {
-            reactionEmojiView.setVisibility(GONE);
-            reactionEmojiView.setDocumentId(0);
-            reactionView.setVisibility(GONE);
-        }
+        reactionsRow.set(messageObject, parentFragment, this::openPostInChannel);
 
         // Комментарии — та же проверка, что ChatMessageCell использует для своей
         // кнопки комментариев в обычном чате: replies.comments означает, что
@@ -3144,7 +3109,7 @@ public class PotokFeedPostCell extends LinearLayout {
             wrapper.setLayoutParams(wrapperLp);
 
             BackupImageView img = new BackupImageView(parent.getContext());
-            img.setRoundRadius(dp(8));
+            img.setRoundRadius(0);
             wrapper.addView(img, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
             // Как в оригинальном Telegram (ChatMessageCell) — это ДВЕ разные кнопки,

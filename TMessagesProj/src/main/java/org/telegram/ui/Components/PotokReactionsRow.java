@@ -70,7 +70,7 @@ public class PotokReactionsRow extends ViewGroup {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int height = AndroidUtilities.dp(34);
+        int height = AndroidUtilities.dp(28);
         for (int i = 0; i < getChildCount(); i++) {
             getChildAt(i).measure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
         }
@@ -89,7 +89,7 @@ public class PotokReactionsRow extends ViewGroup {
                 child.layout(0, 0, 0, 0);
             } else {
                 child.layout(x, 0, x + w, b - t);
-                x += w + AndroidUtilities.dp(6);
+                x += w + AndroidUtilities.dp(4);
             }
         }
     }
@@ -165,8 +165,10 @@ public class PotokReactionsRow extends ViewGroup {
             }
             AndroidUtilities.runOnUIThread(() -> {
                 if (error != null) {
+                    // сервер уже в этом состоянии (пост в ленте устарел): отметку оставляем, числа не трогаем
+                    boolean same = error.text != null && error.text.contains("MESSAGE_NOT_MODIFIED");
                     for (int i = 0; i < changed.size(); i++) {
-                        changed.get(i).chosen = oldChosen.get(i);
+                        if (!same) changed.get(i).chosen = oldChosen.get(i);
                         changed.get(i).count = oldCount.get(i);
                     }
                 }
@@ -188,16 +190,17 @@ public class PotokReactionsRow extends ViewGroup {
             super(context);
             this.count = count;
             setGravity(Gravity.CENTER_VERTICAL);
-            setPadding(AndroidUtilities.dp(10), 0, AndroidUtilities.dp(10), 0);
+            setPadding(AndroidUtilities.dp(8), 0, AndroidUtilities.dp(8), 0);
             icon = new Icon(context, count.reaction);
             addView(icon, LayoutHelper.createLinear(20, 20, 0, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
             number = new AnimatedTextView(context, false, true, true);
-            number.setTextSize(AndroidUtilities.dp(14));
+            number.setTextSize(AndroidUtilities.dp(13));
+            number.setTypeface(AndroidUtilities.bold());
             number.setGravity(Gravity.CENTER_HORIZONTAL);
-            number.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             // Ширина задаётся один раз и с запасом на +1: если менять её на ходу, анимация цифр сбивается
             android.graphics.Paint paint = new android.graphics.Paint();
-            paint.setTextSize(AndroidUtilities.dp(14));
+            paint.setTextSize(AndroidUtilities.dp(13));
+            paint.setTypeface(AndroidUtilities.bold());
             float width = Math.max(paint.measureText(format(count.count)), paint.measureText(format(count.chosen ? count.count : count.count + 1)));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) Math.ceil(width) + AndroidUtilities.dp(1), AndroidUtilities.dp(22));
             lp.gravity = Gravity.CENTER_VERTICAL;
@@ -217,10 +220,10 @@ public class PotokReactionsRow extends ViewGroup {
                 shown = count.count;
             }
             GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(AndroidUtilities.dp(17));
-            bg.setColor(count.chosen
-                    ? ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider), 0x66)
-                    : ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 0x14));
+            bg.setCornerRadius(AndroidUtilities.dp(14));
+            int accent = Theme.getColor(Theme.key_chat_inReactionButtonBackground, resourcesProvider);
+            bg.setColor(count.chosen ? accent : ColorUtils.setAlphaComponent(accent, 0x1F));
+            number.setTextColor(Theme.getColor(count.chosen ? Theme.key_chat_inBubble : Theme.key_chat_inReactionButtonText, resourcesProvider));
             setBackground(bg);
         }
     }

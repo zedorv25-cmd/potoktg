@@ -72,7 +72,7 @@ public class PotokReactionsRow extends ViewGroup {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int height = AndroidUtilities.dp(34);
         for (int i = 0; i < getChildCount(); i++) {
-            getChildAt(i).measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+            getChildAt(i).measure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
         }
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), height);
     }
@@ -181,7 +181,8 @@ public class PotokReactionsRow extends ViewGroup {
     private class Pill extends LinearLayout {
         final TLRPC.ReactionCount count;
         final Icon icon;
-        private final TextView number;
+        private final AnimatedTextView number;
+        private int shown = -1;
 
         Pill(Context context, TLRPC.ReactionCount count) {
             super(context);
@@ -190,16 +191,31 @@ public class PotokReactionsRow extends ViewGroup {
             setPadding(AndroidUtilities.dp(10), 0, AndroidUtilities.dp(10), 0);
             icon = new Icon(context, count.reaction);
             addView(icon, LayoutHelper.createLinear(20, 20, 0, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
-            number = new TextView(context);
-            number.setTextSize(14);
+            number = new AnimatedTextView(context, false, true, true);
+            number.setTextSize(AndroidUtilities.dp(14));
+            number.setGravity(Gravity.CENTER_HORIZONTAL);
             number.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
-            addView(number, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, Gravity.CENTER_VERTICAL));
+            // Ширина задаётся один раз и с запасом на +1: если менять её на ходу, анимация цифр сбивается
+            android.graphics.Paint paint = new android.graphics.Paint();
+            paint.setTextSize(AndroidUtilities.dp(14));
+            float width = Math.max(paint.measureText(format(count.count)), paint.measureText(format(count.chosen ? count.count : count.count + 1)));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) Math.ceil(width) + AndroidUtilities.dp(1), AndroidUtilities.dp(22));
+            lp.gravity = Gravity.CENTER_VERTICAL;
+            addView(number, lp);
             setOnClickListener(v -> toggle(this));
             update();
         }
 
+        private String format(int value) {
+            return LocaleController.formatShortNumber(Math.max(0, value), null);
+        }
+
         void update() {
-            number.setText(LocaleController.formatShortNumber(Math.max(0, count.count), null));
+            if (shown != count.count) {
+                // при росте старая цифра уходит вверх, новая поднимается снизу
+                number.setText(format(count.count), shown >= 0, count.count < shown);
+                shown = count.count;
+            }
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(AndroidUtilities.dp(17));
             bg.setColor(count.chosen
@@ -221,6 +237,10 @@ public class PotokReactionsRow extends ViewGroup {
                 emoji = Emoji.getEmojiBigDrawable(((TLRPC.TL_reactionEmoji) reaction).emoticon);
             } else {
                 emoji = Emoji.getEmojiBigDrawable("\u2B50");
+            }
+            // иначе смайлик рисуется крупнее своей области и обрезается
+            if (emoji instanceof Emoji.EmojiDrawable) {
+                ((Emoji.EmojiDrawable) emoji).fullSize = false;
             }
         }
 

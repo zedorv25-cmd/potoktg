@@ -1204,9 +1204,14 @@ public class PotokFeedPostCell extends LinearLayout {
                 finishTextAnimation(expand);
             }
         });
-        textAnimator.setDuration(320);
-        textAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
-        textAnimator.start();
+        // мягкий старт и финиш; чем длиннее текст, тем дольше, иначе выглядит как прыжок
+        textAnimator.setDuration(Math.min(650, 300 + Math.abs(to - from) / Math.max(1, dp(2))));
+        textAnimator.setInterpolator(CubicBezierInterpolator.EASE_BOTH);
+        // со следующего кадра: первый уходит на раскладку длинного текста
+        final android.animation.ValueAnimator animator = textAnimator;
+        postOnAnimation(() -> {
+            if (textAnimator == animator) animator.start();
+        });
     }
 
     private void finishTextAnimation(boolean expand) {

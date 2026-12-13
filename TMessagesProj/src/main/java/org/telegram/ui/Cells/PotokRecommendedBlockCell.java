@@ -39,6 +39,9 @@ import java.util.ArrayList;
 /** Блок «Рекомендованные»: две карточки одной высоты, листаются вбок. */
 public class PotokRecommendedBlockCell extends LinearLayout {
 
+    private static final int CARD_HEIGHT = 384;
+    private static final ArrayList<java.lang.ref.WeakReference<View>> scrolls = new ArrayList<>();
+
     private final BaseFragment fragment;
     private final Runnable onHidden;
     private final LinearLayout cards;
@@ -58,8 +61,8 @@ public class PotokRecommendedBlockCell extends LinearLayout {
         title.addView(line(context, accent), new LayoutParams(0, dp(1), 1f));
         TextView label = new TextView(context);
         label.setText("РЕКОМЕНДОВАННЫЕ");
-        label.setTextSize(22);
-        label.setTypeface(AndroidUtilities.getTypeface("fonts/Dimkin-Bold.ttf"));
+        label.setTextSize(17);
+        label.setTypeface(AndroidUtilities.bold());
         label.setTextColor(accent);
         label.setPadding(dp(10), 0, dp(10), 0);
         title.addView(label);
@@ -85,9 +88,24 @@ public class PotokRecommendedBlockCell extends LinearLayout {
             }
         };
         scroll.setHorizontalScrollBarEnabled(false);
+        scrolls.add(new java.lang.ref.WeakReference<>(scroll));
         cards = new LinearLayout(context);
         scroll.addView(cards);
         addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+    }
+
+    /** Попало ли касание в карточки: там боковая шторка не должна открываться. */
+    public static boolean isTouched(float x, float y) {
+        int[] location = new int[2];
+        for (java.lang.ref.WeakReference<View> ref : scrolls) {
+            View view = ref.get();
+            if (view == null || !view.isShown()) continue;
+            view.getLocationOnScreen(location);
+            if (x >= location[0] && x <= location[0] + view.getWidth() && y >= location[1] && y <= location[1] + view.getHeight()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private View line(Context context, int accent) {
@@ -105,7 +123,7 @@ public class PotokRecommendedBlockCell extends LinearLayout {
         scroll.scrollTo(0, 0);
         int width = AndroidUtilities.displaySize.x - dp(72);
         for (int i = 0; i < recs.size(); i++) {
-            LayoutParams lp = new LayoutParams(width, dp(320));
+            LayoutParams lp = new LayoutParams(width, dp(CARD_HEIGHT));
             lp.rightMargin = dp(8);
             cards.addView(card(recs.get(i)), lp);
         }
@@ -169,17 +187,71 @@ public class PotokRecommendedBlockCell extends LinearLayout {
             TLRPC.PhotoSize small = FileLoader.getClosestPhotoSizeWithSize(rec.message.photoThumbs, 50);
             photo.setImage(ImageLocation.getForObject(size, rec.message.photoThumbsObject), "400_300",
                     ImageLocation.getForObject(small, rec.message.photoThumbsObject), "50_50_b", 0, rec.message);
-            card.addView(photo, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 170));
+            card.addView(photo, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 190));
         }
 
         TextView text = new TextView(context);
         text.setTextSize(14);
         text.setTextColor(textColor);
-        text.setMaxLines(size != null ? 3 : 11);
+        final int lines = size != null ? 3 : 12;
+        text.setMaxLines(lines);
         text.setEllipsize(TextUtils.TruncateAt.END);
         String body = rec.message.messageOwner.message == null ? "" : rec.message.messageOwner.message.replaceAll("\\n{2,}", "\n").trim();
         text.setText(Emoji.replaceEmoji(body, text.getPaint().getFontMetricsInt(), false));
         card.addView(text, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f, 0, 10, 8, 10, 4));
+
+        TextView more = new TextView(context);
+        more.setText("ещё");
+        more.setTextSize(14);
+        more.setTextColor(blue);
+        more.setGravity(Gravity.CENTER);
+        more.setIncludeFontPadding(false);
+        more.setPadding(dp(14), 0, dp(14), dp(2));
+        GradientDrawable moreBg = new GradientDrawable();
+        moreBg.setColor(ColorUtils.setAlphaComponent(textColor, 0x14));
+        moreBg.setCornerRadius(dp(12));
+        more.setBackground(moreBg);
+        more.setVisibility(GONE);
+        card.addView(more, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 24, 0, 10, 0, 10, 4));
+        // кнопка нужна только там, где текст не поместился
+        text.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            android.text.Layout layout = text.getLayout();
+            if (layout == null || more.getVisibility() == VISIBLE) return;
+            int count = layout.getLineCount();
+            boolean cut = count > text.getMaxLines() || (count > 0 && layout.getEllipsisCount(Math.min(count, text.getMaxLines()) - 1) > 0);
+            if (cut) v.post(() -> more.setVisibility(VISIBLE));
+        });
+        final boolean[] expanded = {false};
+        more.setOnClickListener(v -> {
+            expanded[0] = !expanded[0];
+            more.setText(expanded[0] ? "свернуть" : "ещё");
+            int from = card.getHeight();
+            int to = dp(CARD_HEIGHT);
+            if (expanded[0]) {
+                text.setEllipsize(null);
+                text.setMaxLines(Integer.MAX_VALUE);
+                android.text.StaticLayout full = new android.text.StaticLayout(text.getText(), text.getPaint(), text.getWidth(),
+                        android.text.Layout.Alignment.ALIGN_NORMAL, 1f, 0f, true);
+                to = Math.max(to, from + full.getHeight() + dp(6) - text.getHeight());
+            }
+            android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofInt(from, to);
+            animator.addUpdateListener(a -> {
+                card.getLayoutParams().height = (int) a.getAnimatedValue();
+                card.requestLayout();
+            });
+            animator.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(android.animation.Animator animation) {
+                    if (!expanded[0]) {
+                        text.setMaxLines(lines);
+                        text.setEllipsize(TextUtils.TruncateAt.END);
+                    }
+                }
+            });
+            animator.setDuration(Math.min(650, 300 + Math.abs(to - from) / Math.max(1, dp(2))));
+            animator.setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_BOTH);
+            animator.start();
+        });
 
         TextView join = new TextView(context);
         join.setGravity(Gravity.CENTER);

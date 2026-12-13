@@ -9377,7 +9377,8 @@ public boolean dispatchTouchEvent(MotionEvent event) {
                 // этот жест ловится здесь, на уровне Activity, раньше, чем событие
                 // вообще доходит до самой карусели — тот же принцип, что и со
                 // списком историй чуть выше.
-                touchStartedOnMediaCarousel = isPointInsideMediaCarousel(swipeStartX, swipeStartY);
+                touchStartedOnMediaCarousel = isPointInsideMediaCarousel(swipeStartX, swipeStartY)
+                        || isPointInsideRecommended(swipeStartX, swipeStartY);
                 // Фикс: перемотка ОТКРЫТОГО видеокружка на паузе (перетаскивание
                 // пальцем по кольцу-прогрессу, часто слева-направо) открывала боковую
                 // шторку — по ТОЙ ЖЕ причине, что карусель/истории выше: этот
@@ -9459,6 +9460,17 @@ private boolean isPointInsideStoriesCell(float x, float y) {
     cell.getLocationOnScreen(location);
     return x >= location[0] && x <= location[0] + cell.getWidth()
         && y >= location[1] && y <= location[1] + cell.getHeight();
+}
+
+private boolean isPointInsideRecommended(float x, float y) {
+    if (mainFragmentsStack == null || mainFragmentsStack.isEmpty() || !isOnMainScreen()) {
+        return false;
+    }
+    BaseFragment top = mainFragmentsStack.get(mainFragmentsStack.size() - 1);
+    if (!(top instanceof MainTabsActivity) || ((MainTabsActivity) top).getCurrentPosition() != MainTabsActivity.POSITION_FEED) {
+        return false;
+    }
+    return org.telegram.ui.Cells.PotokRecommendedBlockCell.isTouched(x, y);
 }
 
 private boolean isPointInsideMediaCarousel(float x, float y) {

@@ -272,6 +272,10 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
     private static class FeedItem {
         TLRPC.Chat channel;
         ArrayList<MessageObject> messages = new ArrayList<>();
+        // не пусто — это не пост, а блок «Рекомендованные»
+        ArrayList<org.telegram.ui.Components.PotokRecommendations.Rec> recs;
+        int blockIndex;
+        int date;
     }
 
     public void setMainTabsActivityController(MainTabsActivityController controller) {
@@ -514,7 +518,21 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
 
         listView.setAdapter(new RecyclerView.Adapter<RecyclerListView.Holder>() {
             @Override
+            public int getItemViewType(int position) {
+                return items.get(position).recs != null ? 1 : 0;
+            }
+
+            @Override
             public RecyclerListView.Holder onCreateViewHolder(android.view.ViewGroup parent, int viewType) {
+                if (viewType == 1) {
+                    org.telegram.ui.Cells.PotokRecommendedBlockCell block = new org.telegram.ui.Cells.PotokRecommendedBlockCell(context, PotokFeedFragment.this, () -> rebuildAndShowAllItems());
+                    RecyclerView.LayoutParams blockLp = new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT);
+                    blockLp.leftMargin = AndroidUtilities.dp(8);
+                    blockLp.topMargin = AndroidUtilities.dp(6);
+                    blockLp.bottomMargin = AndroidUtilities.dp(6);
+                    block.setLayoutParams(blockLp);
+                    return new RecyclerListView.Holder(block);
+                }
                 PotokFeedPostCell cell = new PotokFeedPostCell(context, null);
                 RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT);
                 // Фикс "карточки впритык": раньше пост занимал всю ширину без отступов
@@ -533,6 +551,10 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
             @Override
             public void onBindViewHolder(RecyclerListView.Holder holder, int position) {
                 FeedItem item = items.get(position);
+                if (item.recs != null) {
+                    ((org.telegram.ui.Cells.PotokRecommendedBlockCell) holder.itemView).set(item.recs);
+                    return;
+                }
                 ((PotokFeedPostCell) holder.itemView).setPost(item.messages, item.channel);
             }
 
@@ -1400,6 +1422,9 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
 
     /** Дата поста для сортировки общей ленты — берём дату первого сообщения в группе. */
     private int postDate(FeedItem item) {
+        if (item.recs != null) {
+            return item.date;
+        }
         if (item.messages.isEmpty() || item.messages.get(0).messageOwner == null) {
             return 0;
         }
@@ -1423,6 +1448,27 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         AndroidUtilities.runOnUIThread(debouncedRebuildRunnable, REBUILD_DEBOUNCE_MS);
     }
 
+    /** После каждых 10 постов — блок из двух рекомендованных каналов. */
+    private void addRecommendedBlocks() {
+        ArrayList<Long> sources = new ArrayList<>();
+        for (FeedItem item : items) {
+            if (item.channel != null && !sources.contains(item.channel.id)) {
+                sources.add(item.channel.id);
+            }
+        }
+        org.telegram.ui.Components.PotokRecommendations.load(currentAccount, sources, this::scheduleRebuild);
+        ArrayList<org.telegram.ui.Components.PotokRecommendations.Rec> recs = org.telegram.ui.Components.PotokRecommendations.get(currentAccount);
+        int position = 10;
+        for (int i = 0; i + 1 < recs.size() && position <= items.size(); i += 2) {
+            FeedItem block = new FeedItem();
+            block.recs = new ArrayList<>(recs.subList(i, i + 2));
+            block.blockIndex = i / 2;
+            block.date = postDate(items.get(position - 1));
+            items.add(position, block);
+            position += 11;
+        }
+    }
+
     private void rebuildAndShowAllItems() {
         // Снимок СТАРОГО состояния items — нужен DiffUtil'у ниже, чтобы понять,
         // какие посты реально не изменились (и их вьюхи/картинки не надо трогать),
@@ -1435,6 +1481,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         }
         // смешиваем посты разных каналов в одну ленту, свежие сверху
         Collections.sort(items, (a, b) -> Integer.compare(postDate(b), postDate(a)));
+        addRecommendedBlocks();
         notifyWhenReady(oldItems);
     }
 
@@ -1483,6 +1530,9 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
      * по ссылке "==" нельзя — только по этому смысловому ключу).
      */
     private static String feedItemIdentityKey(FeedItem item) {
+        if (item != null && item.recs != null) {
+            return "rec_" + item.blockIndex;
+        }
         if (item == null || item.messages.isEmpty() || item.messages.get(0).messageOwner == null) {
             return null;
         }
@@ -1525,6 +1575,9 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
             FeedItem oldItem = oldList.get(oldItemPosition);
             FeedItem newItem = newList.get(newItemPosition);
+            if (oldItem.recs != null || newItem.recs != null) {
+                return oldItem.recs != null && oldItem.recs.equals(newItem.recs);
+            }
             if (oldItem.messages.size() != newItem.messages.size()) {
                 return false;
             }

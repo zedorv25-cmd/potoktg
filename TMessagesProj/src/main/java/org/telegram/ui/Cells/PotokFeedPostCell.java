@@ -650,27 +650,13 @@ public class PotokFeedPostCell extends LinearLayout {
         expandButton.setBackground(expandBg);
         expandButton.setOnClickListener(v -> {
             isExpanded = !isExpanded;
-            // Плавная анимация вместо мгновенного скачка: TransitionManager сам
-            // анимирует итоговое изменение layout (высоту textView и сдвиг всего, что
-            // ниже — карусели, футера с реакциями и т.д.), не требуя вручную считать
-            // высоту под конкретный текст (он у каждого поста разный, а текст ещё и
-            // может переноситься по-разному на разных ширинах экрана).
-            android.transition.TransitionSet transition = new android.transition.TransitionSet()
-                .addTransition(new android.transition.ChangeBounds())
-                .setDuration(220)
-                .setInterpolator(CubicBezierInterpolator.EASE_OUT);
-            android.transition.TransitionManager.beginDelayedTransition(this, transition);
-            if (isExpanded) {
-                textView.setMaxLines(Integer.MAX_VALUE);
-                textView.setEllipsize(null);
-                expandButton.setText("свернуть");
-            } else {
-                textView.setMaxLines(MAX_TEXT_LINES);
-                textView.setEllipsize(TextUtils.TruncateAt.END);
-                expandButton.setText("ещё");
-            }
-            requestLayout();
+            animateText(isExpanded);
         });
+        expandButton.setGravity(Gravity.CENTER);
+        expandButton.setIncludeFontPadding(false);
+        // снизу на 2dp больше: строчные буквы визуально сидят ниже центра
+        expandButton.setPadding(dp(16), 0, dp(16), dp(2));
+        expandButton.setMinHeight(dp(30));
         addView(expandButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 12, 8, 12, 0));
 
         // --- Карусель ---
@@ -1176,6 +1162,54 @@ public class PotokFeedPostCell extends LinearLayout {
         // самым касанием).
     }
 
+    private android.animation.ValueAnimator textAnimator;
+
+    private void setTextHeight(int height) {
+        ViewGroup.LayoutParams lp = textView.getLayoutParams();
+        lp.height = height;
+        textView.setLayoutParams(lp);
+    }
+
+    /** Плавный разворот и сворачивание: высота текста меняется по кадрам, всё ниже едет вместе с ней. */
+    private void animateText(boolean expand) {
+        final int from = textView.getHeight();
+        if (textAnimator != null) {
+            textAnimator.removeAllListeners();
+            textAnimator.cancel();
+        }
+        textView.setEllipsize(null);
+        textView.setMaxLines(Integer.MAX_VALUE);
+        expandButton.setText(expand ? "свернуть" : "ещё");
+        android.text.Layout layout = textView.getLayout();
+        if (layout == null || textView.getWidth() == 0) {
+            finishTextAnimation(expand);
+            return;
+        }
+        textView.measure(MeasureSpec.makeMeasureSpec(textView.getWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        layout = textView.getLayout();
+        int to = expand || layout.getLineCount() <= MAX_TEXT_LINES
+                ? textView.getMeasuredHeight()
+                : layout.getLineTop(MAX_TEXT_LINES) + textView.getCompoundPaddingTop() + textView.getCompoundPaddingBottom();
+        setTextHeight(from);
+        textAnimator = android.animation.ValueAnimator.ofInt(from, to);
+        textAnimator.addUpdateListener(a -> setTextHeight((int) a.getAnimatedValue()));
+        textAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                finishTextAnimation(expand);
+            }
+        });
+        textAnimator.setDuration(320);
+        textAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        textAnimator.start();
+    }
+
+    private void finishTextAnimation(boolean expand) {
+        textView.setMaxLines(expand ? Integer.MAX_VALUE : MAX_TEXT_LINES);
+        textView.setEllipsize(expand ? null : TextUtils.TruncateAt.END);
+        setTextHeight(LayoutHelper.WRAP_CONTENT);
+    }
+
     // ------------------------------------------------------------------ setPost
 
     private long lastSetPostStackLogTime = 0; // ВРЕМЕННОЕ поле для диагностики двоения кадров
@@ -1269,6 +1303,12 @@ public class PotokFeedPostCell extends LinearLayout {
         // Сброс состояния при переиспользовании
         isExpanded = false;
         textView.setMaxLines(MAX_TEXT_LINES);
+        if (textAnimator != null) {
+            textAnimator.removeAllListeners();
+            textAnimator.cancel();
+            textAnimator = null;
+        }
+        setTextHeight(LayoutHelper.WRAP_CONTENT);
         textView.setEllipsize(TextUtils.TruncateAt.END);
         expandButton.setText("ещё");
         expandButton.setVisibility(GONE);

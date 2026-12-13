@@ -2091,9 +2091,40 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
             private boolean dragging;
             private long lastSeekUpdateTime;
             private float downX, downY;
+            private float downRawX, downRawY;
+            private boolean scrollingFeed;
+
+            // Слой с видео лежит поверх ленты, поэтому вертикальный свайп передаём ей сами
+            private void passToFeed(MotionEvent event, int action, float rawX, float rawY) {
+                int[] location = new int[2];
+                swipeRefreshLayout.getLocationOnScreen(location);
+                MotionEvent copy = MotionEvent.obtain(event.getDownTime(), event.getEventTime(), action,
+                        rawX - location[0], rawY - location[1], 0);
+                swipeRefreshLayout.dispatchTouchEvent(copy);
+                copy.recycle();
+            }
 
             @Override
             public boolean onTouch(View v, MotionEvent event) {
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    downRawX = event.getRawX();
+                    downRawY = event.getRawY();
+                    scrollingFeed = false;
+                } else if (scrollingFeed) {
+                    passToFeed(event, action, event.getRawX(), event.getRawY());
+                    if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                        scrollingFeed = false;
+                    }
+                    return true;
+                } else if (action == MotionEvent.ACTION_MOVE && !dragging
+                        && Math.abs(event.getRawY() - downRawY) > org.telegram.messenger.AndroidUtilities.touchSlop
+                        && Math.abs(event.getRawY() - downRawY) > Math.abs(event.getRawX() - downRawX)) {
+                    scrollingFeed = true;
+                    passToFeed(event, MotionEvent.ACTION_DOWN, downRawX, downRawY);
+                    passToFeed(event, MotionEvent.ACTION_MOVE, event.getRawX(), event.getRawY());
+                    return true;
+                }
                 // ⚠️ ДИАГНОСТИКА (логи ROUNDVID_SEEK): лог САМОГО ВЕРХА метода,
                 // безусловно, на ACTION_DOWN — до всех return false выше. Если при
                 // воспроизведении бага (шторка открылась) в логе НЕТ этой строки —

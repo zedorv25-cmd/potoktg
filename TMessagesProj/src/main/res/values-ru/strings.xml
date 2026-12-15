@@ -298,4 +298,11 @@
     <string name="PotokPasswordSharedInfo">Один на все защищённые чаты</string>
     <string name="PotokPasswordOwnShort">Отдельный пароль</string>
     <string name="PotokPasswordOwnInfo">Только для этого чата</string>
+    <string name="PotokIconClassic">Классический</string>
+    <string name="PotokIconBlue">Синий</string>
+    <string name="PotokIconOrange">Оранжевый</string>
+    <string name="PotokIconTfWhite">tf белый</string>
+    <string name="PotokIconTfBlue">tf синий</string>
+    <string name="PotokIconTfOrange">tf оранжевый</string>
+    <string name="PotokIconCyber">Киберпанк</string>
 </resources>

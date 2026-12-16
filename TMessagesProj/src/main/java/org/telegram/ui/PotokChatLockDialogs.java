@@ -90,9 +90,7 @@ public class PotokChatLockDialogs {
         if (PotokChatLock.hasPassword()) {
             PotokChatLock.lockDialog(currentAccount, dialogId);
             showSimpleBulletin(fragment, LocaleController.getString(R.string.PotokChatPasswordSet));
-            if (onSuccess != null) {
-                onSuccess.run();
-            }
+            askBiometricIfNeeded(fragment, onSuccess);
             return;
         }
         showCreatePinDialog(fragment, currentAccount, dialogId, false, onSuccess);
@@ -141,9 +139,7 @@ public class PotokChatLockDialogs {
                     PotokChatLock.lockDialog(currentAccount, dialogId);
                     dialog.dismiss();
                     showSimpleBulletin(fragment, LocaleController.getString(R.string.PotokChatPasswordSet));
-                    if (onSuccess != null) {
-                        onSuccess.run();
-                    }
+                    askBiometricIfNeeded(fragment, onSuccess);
                 } else {
                     // пароли не совпали - начинаем сначала, с первого шага
                     firstPin[0] = null;
@@ -163,6 +159,29 @@ public class PotokChatLockDialogs {
      * защищённых чатов). Повторный ввод PIN не требуется — пользователь уже
      * прошёл проверку, раз находится внутри открытого чата.
      */
+    /** Один раз спрашивает, открывать ли защищённые чаты по биометрии, если она есть на телефоне. */
+    private static void askBiometricIfNeeded(BaseFragment fragment, Runnable onSuccess) {
+        if (fragment.getParentActivity() == null || PotokChatLock.isBiometricAsked()
+                || !PotokChatLock.isBiometricAvailable(fragment.getParentActivity())) {
+            if (onSuccess != null) {
+                onSuccess.run();
+            }
+            return;
+        }
+        PotokChatLock.setBiometricAsked();
+        AlertDialog.Builder builder = new AlertDialog.Builder(fragment.getParentActivity());
+        builder.setTitle(LocaleController.getString(R.string.PotokBiometricAskTitle));
+        builder.setMessage(LocaleController.getString(R.string.PotokBiometricAskMessage));
+        builder.setPositiveButton(LocaleController.getString(R.string.PotokBiometricAskYes), (d, w) -> PotokChatLock.setBiometricAuto(true));
+        builder.setNegativeButton(LocaleController.getString(R.string.PotokBiometricAskNo), null);
+        builder.setOnDismissListener(d -> {
+            if (onSuccess != null) {
+                onSuccess.run();
+            }
+        });
+        builder.create().show();
+    }
+
     public static void showUnlockChatConfirm(BaseFragment fragment, int currentAccount, long dialogId, Runnable onSuccess) {
         if (fragment == null || fragment.getParentActivity() == null) {
             return;

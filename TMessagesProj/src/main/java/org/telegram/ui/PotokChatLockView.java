@@ -56,7 +56,9 @@ public class PotokChatLockView extends FrameLayout {
     public PotokChatLockView(Context context) {
         super(context);
 
-        setBackgroundColor(0xff1c1c1e);
+        android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xff10202f, 0xff0a1119});
+        setBackground(background);
         setClickable(true);
         setFocusableInTouchMode(true);
 
@@ -67,14 +69,16 @@ public class PotokChatLockView extends FrameLayout {
 
         pinPadView = new PotokPinPadView(context);
         pinPadView.setTitle(LocaleController.getString(R.string.PotokChatLockedTitle));
+        if (PotokChatLock.isBiometricAvailable(context)) {
+            pinPadView.setFingerprint(() -> showBiometricPrompt(), () -> {
+                boolean auto = !PotokChatLock.isBiometricAuto();
+                PotokChatLock.setBiometricAuto(auto);
+                android.widget.Toast.makeText(getContext(), LocaleController.getString(auto ? R.string.PotokBiometricAutoOn : R.string.PotokBiometricAutoOff), android.widget.Toast.LENGTH_SHORT).show();
+            });
+        }
         pinPadView.setListener(pin -> {
             if (PotokChatLock.checkPassword(dialogId, pin)) {
-                PotokChatLock.resetFailures(dialogId);
-                pinPadView.reset(false);
-                hide();
-                if (delegate != null) {
-                    delegate.onUnlocked();
-                }
+                unlock();
             } else {
                 PotokChatLock.registerFailure(dialogId);
                 pinPadView.reset(true);
@@ -92,13 +96,75 @@ public class PotokChatLockView extends FrameLayout {
         // «Забыли пароль?» - добавлено после накладки, чтобы нажималось и во время паузы.
         TextView forgotView = new TextView(context);
         forgotView.setText(LocaleController.getString(R.string.PotokForgotPassword));
-        forgotView.setTextColor(0xff6ab3f3);
+        forgotView.setTextColor(0xff5aa9f0);
         forgotView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         forgotView.setPadding(dp(16), dp(12), dp(16), dp(12));
         forgotView.setOnClickListener(v -> showForgotPasswordDialog());
         addView(forgotView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 0, 0, 36));
 
         setVisibility(GONE);
+    }
+
+    private void unlock() {
+        PotokChatLock.resetFailures(dialogId);
+        pinPadView.reset(false);
+        hide();
+        if (delegate != null) {
+            delegate.onUnlocked();
+        }
+    }
+
+    private androidx.biometric.BiometricPrompt biometricPrompt;
+    private boolean biometricShowing;
+    private long lastBiometricStart;
+
+    private void cancelBiometric() {
+        if (biometricPrompt != null && biometricShowing) {
+            try {
+                biometricPrompt.cancelAuthentication();
+            } catch (Throwable ignore) {
+            }
+        }
+        biometricShowing = false;
+    }
+
+    /** Системное окно биометрии. Во время паузы после неверных PIN-кодов биометрию не даём. */
+    private void showBiometricPrompt() {
+        if (biometricShowing || getVisibility() != VISIBLE || PotokChatLock.getLockoutRemainingMs(dialogId) > 0) {
+            return;
+        }
+        android.app.Activity activity = org.telegram.messenger.AndroidUtilities.findActivity(getContext());
+        if (!(activity instanceof androidx.fragment.app.FragmentActivity) || !PotokChatLock.isBiometricAvailable(getContext())) {
+            return;
+        }
+        biometricShowing = true;
+        lastBiometricStart = System.currentTimeMillis();
+        java.util.concurrent.Executor executor = androidx.core.content.ContextCompat.getMainExecutor(getContext());
+        biometricPrompt = new androidx.biometric.BiometricPrompt((androidx.fragment.app.FragmentActivity) activity, executor, new androidx.biometric.BiometricPrompt.AuthenticationCallback() {
+            @Override
+            public void onAuthenticationSucceeded(androidx.biometric.BiometricPrompt.AuthenticationResult result) {
+                biometricShowing = false;
+                if (getVisibility() == VISIBLE && PotokChatLock.getLockoutRemainingMs(dialogId) <= 0) {
+                    unlock();
+                }
+            }
+
+            @Override
+            public void onAuthenticationError(int errorCode, CharSequence errString) {
+                biometricShowing = false;
+            }
+        });
+        androidx.biometric.BiometricPrompt.PromptInfo info = new androidx.biometric.BiometricPrompt.PromptInfo.Builder()
+                .setTitle(LocaleController.getString(R.string.PotokBiometricTitle))
+                .setSubtitle(LocaleController.getString(R.string.PotokBiometricSubtitle))
+                .setNegativeButtonText(LocaleController.getString(R.string.PotokBiometricUsePassword))
+                .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .build();
+        try {
+            biometricPrompt.authenticate(info);
+        } catch (Throwable e) {
+            biometricShowing = false;
+        }
     }
 
     public void setDelegate(Delegate delegate) {
@@ -124,9 +190,15 @@ public class PotokChatLockView extends FrameLayout {
         pinPadView.reset(false);
         bringToFront();
         updateLockout();
+        // сам открывает окно биометрии; пауза в 3 с защищает от зацикливания, если экран пересоздаётся
+        if (PotokChatLock.isBiometricAuto() && PotokChatLock.isBiometricAvailable(getContext())
+                && System.currentTimeMillis() - lastBiometricStart > 3000) {
+            postDelayed(this::showBiometricPrompt, 350);
+        }
     }
 
     public void hide() {
+        cancelBiometric();
         removeCallbacks(lockoutTick);
         setVisibility(GONE);
     }
@@ -139,6 +211,7 @@ public class PotokChatLockView extends FrameLayout {
         removeCallbacks(lockoutTick);
         long remaining = PotokChatLock.getLockoutRemainingMs(dialogId);
         if (remaining > 0) {
+            cancelBiometric();
             lockoutBlocker.setVisibility(VISIBLE);
             pinPadView.setAlpha(0.4f);
             long seconds = (remaining + 999) / 1000;

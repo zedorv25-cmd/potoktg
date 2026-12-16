@@ -10857,4 +10857,13 @@
     <string name="PotokPasswordSharedInfo">One for all protected chats</string>
     <string name="PotokPasswordOwnShort">Separate password</string>
     <string name="PotokPasswordOwnInfo">Only for this chat</string>
+    <string name="PotokBiometricTitle">Sign in with biometrics</string>
+    <string name="PotokBiometricSubtitle">Confirm that it is you</string>
+    <string name="PotokBiometricUsePassword">Use PIN</string>
+    <string name="PotokBiometricAskTitle">Open by biometrics?</string>
+    <string name="PotokBiometricAskMessage">Protected chats can be opened with your fingerprint or face. The PIN always stays as a backup. Hold the fingerprint button on the lock screen to turn this on or off.</string>
+    <string name="PotokBiometricAskYes">Yes</string>
+    <string name="PotokBiometricAskNo">Not now</string>
+    <string name="PotokBiometricAutoOn">Biometrics will open automatically</string>
+    <string name="PotokBiometricAutoOff">Automatic biometrics is off</string>
 </resources>

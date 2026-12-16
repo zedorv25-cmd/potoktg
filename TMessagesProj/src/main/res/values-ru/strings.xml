@@ -305,4 +305,13 @@
     <string name="PotokIconTfBlue">tf синий</string>
     <string name="PotokIconTfOrange">tf оранжевый</string>
     <string name="PotokIconCyber">Киберпанк</string>
+    <string name="PotokBiometricTitle">Вход по биометрии</string>
+    <string name="PotokBiometricSubtitle">Подтвердите, что это вы</string>
+    <string name="PotokBiometricUsePassword">Использовать пароль</string>
+    <string name="PotokBiometricAskTitle">Открывать по биометрии?</string>
+    <string name="PotokBiometricAskMessage">Защищённые чаты можно открывать отпечатком пальца или лицом. PIN-код остаётся запасным вариантом. Удерживайте кнопку отпечатка на экране блокировки, чтобы включить или выключить автоматическое открытие.</string>
+    <string name="PotokBiometricAskYes">Да</string>
+    <string name="PotokBiometricAskNo">Не сейчас</string>
+    <string name="PotokBiometricAutoOn">Биометрия будет открываться сама</string>
+    <string name="PotokBiometricAutoOff">Автоматическая биометрия выключена</string>
 </resources>

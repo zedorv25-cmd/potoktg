@@ -51,6 +51,37 @@ public class PotokChatLock {
         return ApplicationLoader.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
     }
 
+    // Биометрия: «авто» = окно отпечатка открывается само при входе в защищённый чат
+    public static boolean isBiometricAuto() {
+        return getPrefs().getBoolean("biometricAuto", false);
+    }
+
+    public static void setBiometricAuto(boolean value) {
+        getPrefs().edit().putBoolean("biometricAuto", value).apply();
+    }
+
+    public static boolean isBiometricAsked() {
+        return getPrefs().getBoolean("biometricAsked", false);
+    }
+
+    public static void setBiometricAsked() {
+        getPrefs().edit().putBoolean("biometricAsked", true).apply();
+    }
+
+    /** Есть ли на телефоне «сильная» биометрия (отпечаток, 3D-лицо) с зарегистрированными данными. */
+    public static boolean isBiometricAvailable(Context context) {
+        if (android.os.Build.VERSION.SDK_INT < 23) {
+            return false;
+        }
+        try {
+            androidx.biometric.BiometricManager manager = androidx.biometric.BiometricManager.from(context);
+            return manager.canAuthenticate(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                    == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS;
+        } catch (Throwable ignore) {
+            return false;
+        }
+    }
+
     private static String key(int account, long dialogId) {
         return account + ":" + dialogId;
     }

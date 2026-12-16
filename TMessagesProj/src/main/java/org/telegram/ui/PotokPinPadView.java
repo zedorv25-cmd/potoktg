@@ -43,6 +43,7 @@ public class PotokPinPadView extends LinearLayout {
     private final LinearLayout dotsContainer;
     private final StringBuilder currentPin = new StringBuilder();
     private Listener listener;
+    private View fingerprintButton;
 
     public PotokPinPadView(Context context) {
         super(context);
@@ -50,8 +51,8 @@ public class PotokPinPadView extends LinearLayout {
         setGravity(Gravity.CENTER_HORIZONTAL);
 
         titleView = new TextView(context);
-        titleView.setTextColor(0xffffffff);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        titleView.setTextColor(0xff8fa3b8);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         titleView.setGravity(Gravity.CENTER_HORIZONTAL);
         addView(titleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 20));
 
@@ -63,10 +64,11 @@ public class PotokPinPadView extends LinearLayout {
             View dot = new View(context);
             GradientDrawable dotDrawable = new GradientDrawable();
             dotDrawable.setShape(GradientDrawable.OVAL);
-            dotDrawable.setColor(0x33ffffff);
+            dotDrawable.setColor(0x00000000);
+            dotDrawable.setStroke(dp(2), 0x668fa3b8);
             dot.setBackground(dotDrawable);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(12), dp(12));
-            lp.setMargins(dp(6), 0, dp(6), 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(14), dp(14));
+            lp.setMargins(dp(8), 0, dp(8), 0);
             dotsContainer.addView(dot, lp);
             dots.add(dot);
         }
@@ -90,20 +92,25 @@ public class PotokPinPadView extends LinearLayout {
 
     private View createButton(Context context, int digit) {
         if (digit == -1) {
-            // пустая ячейка (левый нижний угол, как место под отпечаток в
-            // оригинале - нам он не нужен, просто оставляем пустое место
-            // для симметрии сетки)
-            View empty = new View(context);
-            return empty;
+            // левый нижний угол: кнопка отпечатка (видна, только если биометрия доступна)
+            FrameLayout finger = new FrameLayout(context);
+            finger.setBackground(org.telegram.ui.ActionBar.Theme.createSimpleSelectorRoundRectDrawable(dp(36), 0x00000000, 0x331b2a3c));
+            android.widget.ImageView icon = new android.widget.ImageView(context);
+            icon.setImageResource(R.drawable.fingerprint);
+            icon.setColorFilter(0xff5aa9f0);
+            finger.addView(icon, LayoutHelper.createFrame(36, 36, Gravity.CENTER));
+            finger.setVisibility(INVISIBLE);
+            fingerprintButton = finger;
+            return finger;
         }
         FrameLayout button = new FrameLayout(context);
-        button.setBackground(org.telegram.ui.ActionBar.Theme.createSimpleSelectorRoundRectDrawable(dp(36), 0x26ffffff, 0x4cffffff));
+        button.setBackground(org.telegram.ui.ActionBar.Theme.createSimpleSelectorRoundRectDrawable(dp(36), 0xff1b2a3c, 0xff27405c));
         ScaleStateListAnimator.apply(button, .1f, 1.5f);
 
         if (digit == -2) {
             org.telegram.ui.Components.RLottieImageView backspaceIcon = new org.telegram.ui.Components.RLottieImageView(context);
             backspaceIcon.setImageResource(R.drawable.filled_clear);
-            backspaceIcon.setColorFilter(0xffffffff);
+            backspaceIcon.setColorFilter(0xff8fa3b8);
             button.addView(backspaceIcon, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
             button.setOnClickListener(v -> {
                 if (currentPin.length() > 0) {
@@ -114,7 +121,7 @@ public class PotokPinPadView extends LinearLayout {
         } else {
             TextView digitView = new TextView(context);
             digitView.setTextColor(0xffffffff);
-            digitView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 26);
+            digitView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 28);
             digitView.setGravity(Gravity.CENTER);
             digitView.setText(String.valueOf(digit));
             button.addView(digitView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
@@ -139,8 +146,20 @@ public class PotokPinPadView extends LinearLayout {
     private void updateDots() {
         for (int i = 0; i < dots.size(); i++) {
             GradientDrawable d = (GradientDrawable) dots.get(i).getBackground();
-            d.setColor(i < currentPin.length() ? 0xffffffff : 0x33ffffff);
+            boolean filled = i < currentPin.length();
+            d.setColor(filled ? 0xff5aa9f0 : 0x00000000);
+            d.setStroke(dp(2), filled ? 0xff5aa9f0 : 0x668fa3b8);
         }
+    }
+
+    /** Показывает кнопку отпечатка в левом нижнем углу; долгое нажатие переключает «открывать автоматически». */
+    public void setFingerprint(Runnable onClick, Runnable onLongClick) {
+        fingerprintButton.setVisibility(VISIBLE);
+        fingerprintButton.setOnClickListener(v -> onClick.run());
+        fingerprintButton.setOnLongClickListener(v -> {
+            onLongClick.run();
+            return true;
+        });
     }
 
     public void setTitle(CharSequence text) {

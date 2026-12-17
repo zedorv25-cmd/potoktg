@@ -228,7 +228,7 @@ public class PotokReactionsRow extends ViewGroup {
         }
     }
 
-    private static class Icon extends View {
+    private static class Icon extends View implements org.telegram.messenger.NotificationCenter.NotificationCenterDelegate {
         private Drawable emoji;
         private AnimatedEmojiDrawable custom;
 
@@ -250,12 +250,22 @@ public class PotokReactionsRow extends ViewGroup {
         @Override
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
+            org.telegram.messenger.NotificationCenter.getGlobalInstance().addObserver(this, org.telegram.messenger.NotificationCenter.emojiLoaded);
             if (custom != null) custom.addView(this);
+        }
+
+        // картинки смайликов догружаются с задержкой: перерисовываем, когда они готовы
+        @Override
+        public void didReceivedNotification(int id, int account, Object... args) {
+            if (id == org.telegram.messenger.NotificationCenter.emojiLoaded) {
+                invalidate();
+            }
         }
 
         @Override
         protected void onDetachedFromWindow() {
             super.onDetachedFromWindow();
+            org.telegram.messenger.NotificationCenter.getGlobalInstance().removeObserver(this, org.telegram.messenger.NotificationCenter.emojiLoaded);
             if (custom != null) custom.removeView(this);
         }
 

@@ -27,7 +27,31 @@ public class PotokRecommendations {
 
     private static final long TTL = 3 * 60 * 60 * 1000L;
     private static final int MAX_SOURCES = 5;
-    private static final int MAX_CHANNELS = 8;
+    private static final int MAX_CHANNELS = 12; // с запасом: часть каналов отсеет фильтр рекламы
+
+    /**
+     * Фильтр рекламы букмекеров и казино. Это простой список: нашлось любое слово
+     * (в названии канала или тексте поста), пост пропускается. Дополняйте список здесь.
+     * Всё пишется строчными буквами.
+     */
+    private static final String[] BANNED = {
+            "казино", "casino", "букмекер", "bookmaker", "ставки на", "ставка на", "ставку на", "азартн",
+            "слоты", "рулетк", "джекпот", "jackpot", "фрибет", "freebet", "betting", "curacao", "куракао",
+            "1xbet", "1хбет", "melbet", "мелбет", "fonbet", "фонбет", "winline", "винлайн", "pin-up", "пин-ап",
+            "пинап", "bet365", "betboom", "бетбум", "parimatch", "париматч", "mostbet", "мостбет", "1win",
+            "roobet", "olimpbet", "олимпбет", "betcity", "бетсити", "marathonbet", "лига ставок", "ligastavok",
+            "bet smart", "win big", "play now", "промокод", "промо-код", "играйте ответственно"
+    };
+    private static final java.util.regex.Pattern BANNED_WORDS = java.util.regex.Pattern.compile("\\b(bet|bets|slot|slots)\\b");
+
+    private static boolean isAdvertising(String text) {
+        if (text == null || text.isEmpty()) return false;
+        String low = text.toLowerCase(java.util.Locale.ROOT);
+        for (String word : BANNED) {
+            if (low.contains(word)) return true;
+        }
+        return BANNED_WORDS.matcher(low).find();
+    }
 
     private static final ArrayList<Rec> cache = new ArrayList<>();
     private static int cacheAccount = -1;
@@ -90,6 +114,7 @@ public class PotokRecommendations {
                 if (i >= list.size() || !(list.get(i) instanceof TLRPC.Chat)) continue;
                 TLRPC.Chat chat = (TLRPC.Chat) list.get(i);
                 if (found.size() < MAX_CHANNELS && !exclude.contains(chat.id) && ChatObject.isNotInChat(chat)
+                        && !isAdvertising(chat.title) && !isAdvertising(ChatObject.getPublicUsername(chat))
                         && ChatObject.getPublicUsername(chat) != null && !hidden.contains(String.valueOf(chat.id))) {
                     found.put(chat.id, chat);
                 }
@@ -119,7 +144,13 @@ public class PotokRecommendations {
             int now = ConnectionsManager.getInstance(account).getCurrentTime();
             TLRPC.Message best = null;
             float bestScore = -1;
+            int adCount = 0;
             for (TLRPC.Message m : res.messages) {
+                if (isAdvertising(m.message)) adCount++;
+            }
+            if (adCount >= 3) return; // канал живёт рекламой ставок: пропускаем целиком
+            for (TLRPC.Message m : res.messages) {
+                if (isAdvertising(m.message)) continue; // рекламный пост в рекомендации не берём
                 boolean photoOrVideo = m.media instanceof TLRPC.TL_messageMediaPhoto || m.media instanceof TLRPC.TL_messageMediaDocument;
                 if (m instanceof TLRPC.TL_messageService || (!photoOrVideo && (m.message == null || m.message.isEmpty()))) continue;
                 float score = 0;

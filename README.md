@@ -1,39 +1,42 @@
-## Telegram messenger for Android
+# typefeed
 
-[Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.
-This repo contains the official source code for [Telegram App for Android](https://play.google.com/store/apps/details?id=org.telegram.messenger).
+**typefeed is an unofficial Telegram client for Android. It is not affiliated with, endorsed by or sponsored by Telegram.**
 
-## Creating your Telegram Application
+**typefeed — неофициальный клиент Telegram для Android. Он никак не связан с компанией Telegram и не одобрен ею.**
 
-We welcome all developers to use our API and source code to create applications on our platform.
-There are several things we require from **all developers** for the moment.
+The app is built on the open source code of [Telegram for Android](https://github.com/DrKLO/Telegram), uses the public [Telegram API](https://core.telegram.org/api) with its own `api_id`, and is published under the same license (GPL v2). Package name: `app.potok.messenger`.
 
-1. [**Obtain your own api_id**](https://core.telegram.org/api/obtaining_api_id) for your application.
-2. Please **do not** use the name Telegram for your app — or make sure your users understand that it is unofficial.
-3. Kindly **do not** use our standard logo (white paper plane in a blue circle) as your app's logo.
-3. Please study our [**security guidelines**](https://core.telegram.org/mtproto/security_guidelines) and take good care of your users' data and privacy.
-4. Please remember to publish **your** code too in order to comply with the licences.
+## Особенности / Features
 
-### API, Protocol documentation
+- **Лента** — посты каналов, на которые вы подписаны, в одной ленте: реакции, комментарии, пересылка.
+- **Рекомендованные каналы** — посты из похожих открытых каналов, с кнопкой подписки и пунктом «Не интересно».
+- **Пароль на чат** — отдельный PIN для выбранных чатов, защита от подбора, вход по биометрии (по желанию). Данные защиты хранятся только на устройстве.
+- **Выбор камеры** для видеосообщений (кружков).
+- **Поиск** в чате одной кнопкой на верхней панели.
+- Свои значки приложения на выбор.
 
-Telegram API manuals: https://core.telegram.org/api
+## Исходный код и лицензия / Source code and license
 
-MTproto protocol manuals: https://core.telegram.org/mtproto
+- Исходный код приложения открыт и находится в этом репозитории.
+- Лицензия: **GNU GPL v2**, полный текст — в файле [`LICENSE`](LICENSE).
+- Основа проекта: [Telegram for Android](https://github.com/DrKLO/Telegram) (Telegram FZ-LLC и участники проекта).
+- Название «Telegram» и логотип Telegram принадлежат их владельцам и в этом проекте не используются как собственные.
 
-### Compilation Guide
+## Сборка / Building
 
-**Note**: In order to support [reproducible builds](https://core.telegram.org/reproducible-builds), this repo contains dummy release.keystore,  google-services.json and filled variables inside BuildVars.java. Before publishing your own APKs please make sure to replace all these files with your own.
+Сборка выполняется GitHub Actions (workflow `Build`): `./gradlew clean bundleAfatRelease`. Для самостоятельной сборки вам понадобятся собственные ключи и ресурсы:
 
-You will require Android Studio 3.4, Android NDK rev. 20 and Android SDK 8.1
+1. Получите свой `api_id` и `api_hash` на [my.telegram.org](https://my.telegram.org) и укажите их в `TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java`.
+2. Создайте проект Firebase для пакета `app.potok.messenger` и положите свой `google-services.json` рядом с `TMessagesProj`. Чтобы приходили push-уведомления, загрузите ключ сервисного аккаунта Firebase на странице вашего приложения на my.telegram.org.
+3. Создайте свой `release.keystore` и укажите данные в `gradle.properties`.
+4. Откройте проект в Android Studio (Open, не Import).
 
-1. Download the Telegram source code from https://github.com/DrKLO/Telegram ( git clone https://github.com/DrKLO/Telegram.git )
-2. Copy your release.keystore into TMessagesProj/config
-3. Fill out RELEASE_KEY_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_STORE_PASSWORD in gradle.properties to access your  release.keystore
-4.  Go to https://console.firebase.google.com/, create two android apps with application IDs org.telegram.messenger and org.telegram.messenger.beta, turn on firebase messaging and download google-services.json, which should be copied to the same folder as TMessagesProj.
-5. Open the project in the Studio (note that it should be opened, NOT imported).
-6. Fill out values in TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java – there’s a link for each of the variables showing where and which data to obtain.
-7. You are ready to compile Telegram.
+Ключи, пароли и файл `google-services.json` с настоящими значениями в репозиторий не добавляются.
 
-### Localization
+## Конфиденциальность / Privacy
 
-We moved all translations to https://translations.telegram.org/en/android/. Please use it.
+[Политика конфиденциальности](https://zedorv25-cmd.github.io/potoktg/privacy-policy.html) · [Удаление аккаунта и данных](https://zedorv25-cmd.github.io/potoktg/delete-account.html)
+
+## Перевод / Localization
+
+Переводы основаны на переводах Telegram: <https://translations.telegram.org/en/android/>.

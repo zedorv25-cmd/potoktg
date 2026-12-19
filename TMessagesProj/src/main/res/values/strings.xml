@@ -5716,7 +5716,7 @@
     <string name="PotokIconTfWhite">tf White</string>
     <string name="PotokIconTfBlue">tf Blue</string>
     <string name="PotokIconTfOrange">tf Orange</string>
-    <string name="PotokIconCyber">Cyberpunk</string>
+    <string name="PotokIconCyber">Gradient</string>
     <string name="AppIconChangedTo">App icon has been changed to %1$s</string>
     <string name="FileTooLarge">File Too Large</string>
     <string name="PremiumPreviewAppIcon">Premium App Icon</string>

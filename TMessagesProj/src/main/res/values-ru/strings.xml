@@ -304,7 +304,7 @@
     <string name="PotokIconTfWhite">tf белый</string>
     <string name="PotokIconTfBlue">tf синий</string>
     <string name="PotokIconTfOrange">tf оранжевый</string>
-    <string name="PotokIconCyber">Киберпанк</string>
+    <string name="PotokIconCyber">Градиент</string>
     <string name="PotokBiometricTitle">Вход по биометрии</string>
     <string name="PotokBiometricSubtitle">Подтвердите, что это вы</string>
     <string name="PotokBiometricUsePassword">Использовать пароль</string>

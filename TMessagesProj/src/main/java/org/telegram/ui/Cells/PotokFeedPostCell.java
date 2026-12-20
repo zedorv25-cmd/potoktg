@@ -451,6 +451,73 @@ public class PotokFeedPostCell extends LinearLayout {
     private TLRPC.Chat currentChannel;
     private ImageView menuButton;
     private ImageView forwardButton;
+    private ImageView saveButton;
+    private boolean savedMode; // карточка показана на вкладке «Из ленты» в Избранном
+    private static final java.util.HashSet<String> savedKeys = new java.util.HashSet<>();
+
+    public void setSavedMode(boolean value) {
+        savedMode = value;
+    }
+
+    private String saveKey() {
+        return currentMessage == null ? "" : currentMessage.currentAccount + ":" + currentMessage.getDialogId() + ":" + currentMessage.getId();
+    }
+
+    private void updateSaveButton() {
+        boolean on = savedMode || savedKeys.contains(saveKey());
+        saveButton.setColorFilter(on ? 0xff5aa9f0 : Color.WHITE);
+    }
+
+    /** Сохраняет пост в Избранное (пересылка себе) или, на вкладке «Из ленты», убирает его оттуда. */
+    private void onSaveClicked() {
+        if (currentMessage == null || parentFragment == null) return;
+        final int account = currentMessage.currentAccount;
+        final long self = org.telegram.messenger.UserConfig.getInstance(account).getClientUserId();
+        final ArrayList<MessageObject> msgs = currentMessages != null ? currentMessages : new ArrayList<>(java.util.Collections.singletonList(currentMessage));
+        performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+        if (savedMode) {
+            ArrayList<Integer> ids = new ArrayList<>();
+            for (MessageObject mo : msgs) ids.add(mo.getId());
+            org.telegram.messenger.MessagesController.getInstance(account).deleteMessages(ids, null, null, self, 0, false, 0);
+            if (parentFragment instanceof org.telegram.ui.PotokSavedFeedFragment) {
+                ((org.telegram.ui.PotokSavedFeedFragment) parentFragment).removeItem(msgs);
+            }
+            org.telegram.ui.Components.BulletinFactory.of(parentFragment)
+                    .createSimpleBulletin(org.telegram.messenger.R.raw.saved_messages, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokSavedPostRemoved)).show();
+            return;
+        }
+        if (savedKeys.contains(saveKey())) {
+            org.telegram.ui.Components.BulletinFactory.of(parentFragment)
+                    .createSimpleBulletin(org.telegram.messenger.R.raw.saved_messages, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokSavedAlready)).show();
+            return;
+        }
+        if (currentChannel != null && org.telegram.messenger.MessagesController.getInstance(account).isChatNoForwards(currentChannel)) {
+            org.telegram.ui.Components.BulletinFactory.of(parentFragment)
+                    .createSimpleBulletin(org.telegram.messenger.R.raw.chats_infotip, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokSavedNoForwards)).show();
+            return;
+        }
+        org.telegram.messenger.SendMessagesHelper.getInstance(account).sendMessage(msgs, self, false, false, true, 0, 0);
+        savedKeys.add(saveKey());
+        updateSaveButton();
+        org.telegram.ui.Components.BulletinFactory.of(parentFragment)
+                .createSimpleBulletin(org.telegram.messenger.R.raw.saved_messages, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokSavedPostSaved)).show();
+    }
+
+    private void showSavedMenu(View anchor) {
+        if (parentFragment == null || currentMessage == null) return;
+        org.telegram.ui.Components.ItemOptions options = org.telegram.ui.Components.ItemOptions.makeOptions(parentFragment, anchor);
+        options.add(org.telegram.messenger.R.drawable.msg_channel, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokSavedOpenInChannel), this::openPostInChannel);
+        ArrayList<MessageObject> group = currentMessages != null ? currentMessages : new ArrayList<>(java.util.Collections.singletonList(currentMessage));
+        final CharSequence text = findPostCaption(group, currentMessage);
+        if (!android.text.TextUtils.isEmpty(text)) {
+            options.add(org.telegram.messenger.R.drawable.msg_copy, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.Copy), () -> {
+                AndroidUtilities.addToClipboard(text);
+                android.widget.Toast.makeText(getContext(), org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.TextCopied), android.widget.Toast.LENGTH_SHORT).show();
+            });
+        }
+        options.add(org.telegram.messenger.R.drawable.msg_delete, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokSavedRemove), this::onSaveClicked);
+        options.show();
+    }
     private org.telegram.ui.ActionBar.BaseFragment parentFragment;
 
     public void setParentFragment(org.telegram.ui.ActionBar.BaseFragment fragment) {
@@ -586,6 +653,14 @@ public class PotokFeedPostCell extends LinearLayout {
             Theme.getColor(Theme.key_chat_serviceBackground, resourcesProvider),
             Theme.getColor(Theme.key_listSelector, resourcesProvider)));
         forwardButton.setOnClickListener(v -> openForwardDialog(false));
+
+        saveButton = new ImageView(context);
+        saveButton.setImageResource(org.telegram.messenger.R.drawable.msg_saved);
+        saveButton.setScaleType(ImageView.ScaleType.CENTER);
+        saveButton.setBackground(Theme.createSimpleSelectorCircleDrawable(dp(36),
+            Theme.getColor(Theme.key_chat_serviceBackground, resourcesProvider),
+            Theme.getColor(Theme.key_listSelector, resourcesProvider)));
+        saveButton.setOnClickListener(v -> onSaveClicked());
         
 
         // --- Кнопка меню ---
@@ -1147,6 +1222,9 @@ public class PotokFeedPostCell extends LinearLayout {
         LinearLayout.LayoutParams forwardLp = new LinearLayout.LayoutParams(dp(36), dp(36));
         forwardLp.topMargin = -dp(36);
         addView(forwardButton, forwardLp);
+        LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(dp(36), dp(36));
+        saveLp.topMargin = -dp(36);
+        addView(saveButton, saveLp);
 
         // Разделитель убран: раньше был отдельной серой полосой 8dp внутри ячейки,
         // теперь посты — отдельные карточки с отступами снаружи (см. PotokFeedFragment,
@@ -1167,6 +1245,8 @@ public class PotokFeedPostCell extends LinearLayout {
         super.onLayout(changed, l, t, r, b);
         int left = r - l - dp(SIDE_DP) + dp(6);
         forwardButton.layout(left, b - t - dp(38), left + dp(36), b - t - dp(2));
+        // «Сохранить» над «Переслать»
+        saveButton.layout(left, b - t - dp(38) - dp(44), left + dp(36), b - t - dp(2) - dp(44));
     }
 
     private void setTextHeight(int height) {
@@ -1296,6 +1376,7 @@ public class PotokFeedPostCell extends LinearLayout {
         currentChannel = channel;
         MessageObject messageObject = messages.get(0);
         currentMessage = messageObject;
+        updateSaveButton();
         cancelPendingLongPress();
 
         // ⚠️ ФИКС (эта сессия, по прямому требованию пользователя, БЕЗ поиска
@@ -2707,7 +2788,12 @@ public class PotokFeedPostCell extends LinearLayout {
         performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP, android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         android.os.Bundle args = new android.os.Bundle();
         args.putLong("chat_id", currentChannel.id);
-        args.putInt("message_id", currentMessage.getId());
+        // для сохранённой копии номер поста берём из пересланного оригинала
+        int originalId = currentMessage.getId();
+        if (savedMode && currentMessage.messageOwner != null && currentMessage.messageOwner.fwd_from != null && currentMessage.messageOwner.fwd_from.channel_post != 0) {
+            originalId = currentMessage.messageOwner.fwd_from.channel_post;
+        }
+        args.putInt("message_id", originalId);
         parentFragment.presentFragment(new ChatActivity(args));
     }
 
@@ -2720,6 +2806,10 @@ public class PotokFeedPostCell extends LinearLayout {
     }
 
     private void showPostMenu(View anchor) {
+        if (savedMode) {
+            showSavedMenu(anchor);
+            return;
+        }
         if (getContext() == null || currentMessage == null || parentActivity == null) return;
         if (postMenuWindow != null) {
             postMenuWindow.dismiss();

@@ -314,4 +314,13 @@
     <string name="PotokBiometricAskNo">Не сейчас</string>
     <string name="PotokBiometricAutoOn">Биометрия будет открываться сама</string>
     <string name="PotokBiometricAutoOff">Автоматическая биометрия выключена</string>
+    <string name="PotokSavedTabSaved">Сохранённые</string>
+    <string name="PotokSavedTabFeed">Из ленты</string>
+    <string name="PotokSavedPostSaved">Пост сохранён в Избранное</string>
+    <string name="PotokSavedPostRemoved">Убрано из сохранённого</string>
+    <string name="PotokSavedAlready">Уже сохранено</string>
+    <string name="PotokSavedNoForwards">Канал не разрешает сохранять свои посты</string>
+    <string name="PotokSavedEmpty">Пока нет сохранённых постов. Нажмите закладку рядом с постом в ленте.</string>
+    <string name="PotokSavedOpenInChannel">Открыть в канале</string>
+    <string name="PotokSavedRemove">Убрать из сохранённого</string>
 </resources>

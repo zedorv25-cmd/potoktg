@@ -10866,4 +10866,13 @@
     <string name="PotokBiometricAskNo">Not now</string>
     <string name="PotokBiometricAutoOn">Biometrics will open automatically</string>
     <string name="PotokBiometricAutoOff">Automatic biometrics is off</string>
+    <string name="PotokSavedTabSaved">Saved</string>
+    <string name="PotokSavedTabFeed">From feed</string>
+    <string name="PotokSavedPostSaved">Post saved to Saved Messages</string>
+    <string name="PotokSavedPostRemoved">Removed from saved</string>
+    <string name="PotokSavedAlready">Already saved</string>
+    <string name="PotokSavedNoForwards">The channel does not allow saving its posts</string>
+    <string name="PotokSavedEmpty">No saved posts yet. Tap the bookmark next to a post in the feed.</string>
+    <string name="PotokSavedOpenInChannel">Open in channel</string>
+    <string name="PotokSavedRemove">Remove from saved</string>
 </resources>

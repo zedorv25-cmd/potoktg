@@ -8810,6 +8810,18 @@ public class ChatActivity extends BaseFragment implements
         ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);
         Timer.finish(t);
 
+        if (currentUser != null && UserObject.isUserSelf(currentUser) && chatMode == 0 && !isInPreviewMode()) {
+            // «Избранное»: переключатель «Сохранённые | Из ленты»
+            org.telegram.ui.Components.PotokSavedToggle savedToggle = new org.telegram.ui.Components.PotokSavedToggle(context, 0, index -> {
+                if (index == 1) {
+                    presentFragment(new PotokSavedFeedFragment(), true);
+                }
+            });
+            FrameLayout.LayoutParams savedToggleLp = new FrameLayout.LayoutParams(AndroidUtilities.dp(204), AndroidUtilities.dp(34), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            savedToggleLp.topMargin = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0) + AndroidUtilities.dp(8);
+            contentView.addView(savedToggle, savedToggleLp);
+        }
+
         potokChatLockView = new PotokChatLockView(context);
         potokChatLockView.setDialogId(dialog_id);
         potokChatLockView.setDelegate(() -> {

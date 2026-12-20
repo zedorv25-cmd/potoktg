@@ -62,10 +62,16 @@ jobs:
       - name: Build with Gradle
         run: |
           chmod +x gradlew
-          ./gradlew clean bundleAfatRelease --no-build-cache --rerun-tasks
+          ./gradlew clean bundleAfatRelease assembleAfatRelease --no-build-cache --rerun-tasks
 
       - name: Upload AAB
         uses: actions/upload-artifact@v4
         with:
           name: aab-release
           path: TMessagesProj_App/build/outputs/bundle/
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-release
+          path: TMessagesProj_App/build/outputs/apk/

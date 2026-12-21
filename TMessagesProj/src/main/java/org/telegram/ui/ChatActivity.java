@@ -8820,6 +8820,8 @@ public class ChatActivity extends BaseFragment implements
             FrameLayout.LayoutParams savedToggleLp = new FrameLayout.LayoutParams(AndroidUtilities.dp(204), AndroidUtilities.dp(34), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
             savedToggleLp.topMargin = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0) + AndroidUtilities.dp(8);
             contentView.addView(savedToggle, savedToggleLp);
+            potokSavedTopOffset = AndroidUtilities.dp(44);
+            invalidateChatListViewTopPadding = true;
         }
 
         potokChatLockView = new PotokChatLockView(context);
@@ -11684,6 +11686,8 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    private int potokSavedTopOffset; // место под переключатель в «Избранном»
+
     private void updateChatListViewTopPadding() {
         if (!invalidateChatListViewTopPadding || chatListView == null || (fixedKeyboardHeight > 0 && searchExpandProgress == 0)) {
             return;
@@ -11701,6 +11705,7 @@ public class ChatActivity extends BaseFragment implements
         chatListViewPaddingTop = dp(4) + contentPaddingTop + (paddingTopHeight = topPanelViewH + pinnedViewH)
             + getTopicTabsSideSize(TopicsTabsView.Position.TOP);
         chatListViewPaddingTop += blurredViewTopOffset;
+        chatListViewPaddingTop += potokSavedTopOffset;
         chatListViewPaddingVisibleOffset = 0;
         chatListViewPaddingTop += contentPanTranslation;
 

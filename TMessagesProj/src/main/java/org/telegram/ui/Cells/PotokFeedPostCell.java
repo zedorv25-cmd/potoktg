@@ -453,54 +453,139 @@ public class PotokFeedPostCell extends LinearLayout {
     private ImageView forwardButton;
     private ImageView saveButton;
     private boolean savedMode; // карточка показана на вкладке «Из ленты» в Избранном
-    private static final java.util.HashSet<String> savedKeys = new java.util.HashSet<>();
 
     public void setSavedMode(boolean value) {
         savedMode = value;
     }
 
-    private String saveKey() {
-        return currentMessage == null ? "" : currentMessage.currentAccount + ":" + currentMessage.getDialogId() + ":" + currentMessage.getId();
+    /** Закладка: пустой контур до сохранения, залитая после. */
+    private static class BookmarkDrawable extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path path = new android.graphics.Path();
+        private boolean filled;
+
+        BookmarkDrawable() {
+            paint.setColor(Color.WHITE);
+            paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+        }
+
+        void setFilled(boolean value) {
+            filled = value;
+            invalidateSelf();
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas canvas) {
+            android.graphics.Rect b = getBounds();
+            float k = b.width() / 24f;
+            path.reset();
+            path.moveTo(b.left + 6.5f * k, b.top + 3.5f * k);
+            path.lineTo(b.left + 17.5f * k, b.top + 3.5f * k);
+            path.lineTo(b.left + 17.5f * k, b.top + 20.5f * k);
+            path.lineTo(b.left + 12f * k, b.top + 16.5f * k);
+            path.lineTo(b.left + 6.5f * k, b.top + 20.5f * k);
+            path.close();
+            paint.setStyle(filled ? android.graphics.Paint.Style.FILL_AND_STROKE : android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(2f * k);
+            canvas.drawPath(path, paint);
+        }
+
+        @Override
+        public int getIntrinsicWidth() {
+            return dp(24);
+        }
+
+        @Override
+        public int getIntrinsicHeight() {
+            return dp(24);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            paint.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter colorFilter) {
+            paint.setColorFilter(colorFilter);
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    private final BookmarkDrawable saveDrawable = new BookmarkDrawable();
+    private boolean saveBusy;
+
+    private boolean allSaved() {
+        if (currentChannel == null || currentMessages == null || currentMessages.isEmpty()) return false;
+        for (MessageObject mo : currentMessages) {
+            if (!org.telegram.ui.PotokSavedIndex.has(currentChannel.id, mo.getId())) return false;
+        }
+        return true;
     }
 
     private void updateSaveButton() {
-        boolean on = savedMode || savedKeys.contains(saveKey());
-        saveButton.setColorFilter(on ? 0xff5aa9f0 : Color.WHITE);
+        saveDrawable.setFilled(savedMode || allSaved());
+        if (!savedMode && currentMessage != null) {
+            org.telegram.ui.PotokSavedIndex.ensureLoaded(currentMessage.currentAccount, () -> saveDrawable.setFilled(allSaved()));
+        }
     }
 
-    /** Сохраняет пост в Избранное (пересылка себе) или, на вкладке «Из ленты», убирает его оттуда. */
+    /** Нажатие на закладку: сохранить пост в Избранное, а если уже сохранён (или на вкладке «Из ленты») — убрать. */
     private void onSaveClicked() {
-        if (currentMessage == null || parentFragment == null) return;
+        if (currentMessage == null || parentFragment == null || saveBusy) return;
         final int account = currentMessage.currentAccount;
         final long self = org.telegram.messenger.UserConfig.getInstance(account).getClientUserId();
         final ArrayList<MessageObject> msgs = currentMessages != null ? currentMessages : new ArrayList<>(java.util.Collections.singletonList(currentMessage));
         performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
         if (savedMode) {
             ArrayList<Integer> ids = new ArrayList<>();
-            for (MessageObject mo : msgs) ids.add(mo.getId());
+            for (MessageObject mo : msgs) {
+                ids.add(mo.getId());
+                if (mo.messageOwner != null && mo.messageOwner.fwd_from != null && mo.messageOwner.fwd_from.from_id instanceof TLRPC.TL_peerChannel) {
+                    org.telegram.ui.PotokSavedIndex.remove(mo.messageOwner.fwd_from.from_id.channel_id, mo.messageOwner.fwd_from.channel_post);
+                }
+            }
             org.telegram.messenger.MessagesController.getInstance(account).deleteMessages(ids, null, null, self, 0, false, 0);
             if (parentFragment instanceof org.telegram.ui.PotokSavedFeedFragment) {
                 ((org.telegram.ui.PotokSavedFeedFragment) parentFragment).removeItem(msgs);
             }
-            org.telegram.ui.Components.BulletinFactory.of(parentFragment)
-                    .createSimpleBulletin(org.telegram.messenger.R.raw.saved_messages, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokSavedPostRemoved)).show();
+            bulletin(org.telegram.messenger.R.string.PotokSavedPostRemoved, org.telegram.messenger.R.raw.saved_messages);
             return;
         }
-        if (savedKeys.contains(saveKey())) {
-            org.telegram.ui.Components.BulletinFactory.of(parentFragment)
-                    .createSimpleBulletin(org.telegram.messenger.R.raw.saved_messages, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokSavedAlready)).show();
+        if (currentChannel == null) return;
+        final long channelId = currentChannel.id;
+        if (allSaved()) {
+            // повторное нажатие: убираем сохранение
+            java.util.HashSet<Integer> postIds = new java.util.HashSet<>();
+            for (MessageObject mo : msgs) {
+                postIds.add(mo.getId());
+                org.telegram.ui.PotokSavedIndex.remove(channelId, mo.getId());
+            }
+            saveDrawable.setFilled(false);
+            saveBusy = true;
+            org.telegram.ui.PotokSavedIndex.deleteCopies(account, channelId, postIds, () -> saveBusy = false);
+            bulletin(org.telegram.messenger.R.string.PotokSavedPostRemoved, org.telegram.messenger.R.raw.saved_messages);
             return;
         }
-        if (currentChannel != null && org.telegram.messenger.MessagesController.getInstance(account).isChatNoForwards(currentChannel)) {
-            org.telegram.ui.Components.BulletinFactory.of(parentFragment)
-                    .createSimpleBulletin(org.telegram.messenger.R.raw.chats_infotip, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokSavedNoForwards)).show();
+        if (org.telegram.messenger.MessagesController.getInstance(account).isChatNoForwards(currentChannel)) {
+            bulletin(org.telegram.messenger.R.string.PotokSavedNoForwards, org.telegram.messenger.R.raw.chats_infotip);
             return;
         }
         org.telegram.messenger.SendMessagesHelper.getInstance(account).sendMessage(msgs, self, false, false, true, 0, 0);
-        savedKeys.add(saveKey());
-        updateSaveButton();
+        for (MessageObject mo : msgs) {
+            org.telegram.ui.PotokSavedIndex.add(channelId, mo.getId());
+        }
+        saveDrawable.setFilled(true);
+        bulletin(org.telegram.messenger.R.string.PotokSavedPostSaved, org.telegram.messenger.R.raw.saved_messages);
+    }
+
+    private void bulletin(int stringRes, int raw) {
         org.telegram.ui.Components.BulletinFactory.of(parentFragment)
-                .createSimpleBulletin(org.telegram.messenger.R.raw.saved_messages, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokSavedPostSaved)).show();
+                .createSimpleBulletin(raw, org.telegram.messenger.LocaleController.getString(stringRes)).show();
     }
 
     private void showSavedMenu(View anchor) {
@@ -655,7 +740,7 @@ public class PotokFeedPostCell extends LinearLayout {
         forwardButton.setOnClickListener(v -> openForwardDialog(false));
 
         saveButton = new ImageView(context);
-        saveButton.setImageResource(org.telegram.messenger.R.drawable.msg_saved);
+        saveButton.setImageDrawable(saveDrawable);
         saveButton.setScaleType(ImageView.ScaleType.CENTER);
         saveButton.setBackground(Theme.createSimpleSelectorCircleDrawable(dp(36),
             Theme.getColor(Theme.key_chat_serviceBackground, resourcesProvider),
@@ -1244,9 +1329,9 @@ public class PotokFeedPostCell extends LinearLayout {
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
         int left = r - l - dp(SIDE_DP) + dp(6);
-        forwardButton.layout(left, b - t - dp(38), left + dp(36), b - t - dp(2));
-        // «Сохранить» над «Переслать»
-        saveButton.layout(left, b - t - dp(38) - dp(44), left + dp(36), b - t - dp(2) - dp(44));
+        // «Переслать» сверху, «Сохранить» снизу
+        saveButton.layout(left, b - t - dp(38), left + dp(36), b - t - dp(2));
+        forwardButton.layout(left, b - t - dp(38) - dp(44), left + dp(36), b - t - dp(2) - dp(44));
     }
 
     private void setTextHeight(int height) {

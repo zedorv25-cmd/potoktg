@@ -3243,6 +3243,13 @@ public boolean onTouchEvent(MotionEvent ev) {
         topPanelLayout = null;
 
         ActionBarMenu menu = actionBar.createMenu();
+        if (!onlySelect) {
+            // режим инкогнито: значок слева от лупы
+            incognitoIcon = new PotokIncognito.IconDrawable();
+            incognitoItem = menu.addItem(9701, incognitoIcon);
+            incognitoItem.setContentDescription(LocaleController.getString(R.string.PotokIncognitoTitle));
+            incognitoItem.setOnClickListener(v -> PotokIncognito.toggle(this, () -> incognitoIcon.invalidateSelf()));
+        }
         searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);
         searchItem.setOnClickListener(v -> {
             showSearch(true, false, true);
@@ -13614,10 +13621,19 @@ public boolean onTouchEvent(MotionEvent ev) {
         }
     }
 
+    private ActionBarMenuItem incognitoItem;
+    private PotokIncognito.IconDrawable incognitoIcon;
+
     private void showItemOptions() {
         ItemOptions io = ItemOptions.makeOptions(this, optionsItem);
         io.setColors(getThemedColor(Theme.key_actionBarDefaultTitle), getThemedColor(Theme.key_actionBarDefaultTitle));
         io.setDimAlpha(0x08);
+
+        // режим инкогнито: тот же значок в меню, подпись показывает состояние
+        io.add(R.drawable.potok_incognito, LocaleController.getString(R.string.PotokIncognitoTitle), () -> PotokIncognito.toggle(this, () -> {
+            if (incognitoIcon != null) incognitoIcon.invalidateSelf();
+        }));
+        io.getLast().setSubtext(LocaleController.getString(PotokIncognito.isOn() ? R.string.PotokIncognitoOn : R.string.PotokIncognitoOff));
 
         final Activity activity = getParentActivity();
         final LaunchActivity launchActivity;

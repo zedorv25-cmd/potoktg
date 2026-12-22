@@ -8818,7 +8818,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             });
             FrameLayout.LayoutParams savedToggleLp = new FrameLayout.LayoutParams(AndroidUtilities.dp(204), AndroidUtilities.dp(34), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-            savedToggleLp.topMargin = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0) + AndroidUtilities.dp(8);
+            savedToggleLp.topMargin = AndroidUtilities.dp(8); // содержимое чата уже начинается под верхней панелью
             contentView.addView(savedToggle, savedToggleLp);
             potokSavedTopOffset = AndroidUtilities.dp(44);
             invalidateChatListViewTopPadding = true;

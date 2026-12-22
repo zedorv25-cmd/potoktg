@@ -323,4 +323,9 @@
     <string name="PotokSavedEmpty">Пока нет сохранённых постов. Нажмите закладку рядом с постом в ленте.</string>
     <string name="PotokSavedOpenInChannel">Открыть в канале</string>
     <string name="PotokSavedRemove">Убрать из сохранённого</string>
+    <string name="PotokIncognitoTitle">Режим инкогнито</string>
+    <string name="PotokIncognitoIntro">Вас не видно в сети, а собеседник не увидит, что вы прочитали его сообщение.</string>
+    <string name="PotokIncognitoGotIt">Понятно</string>
+    <string name="PotokIncognitoOn">включён</string>
+    <string name="PotokIncognitoOff">выключен</string>
 </resources>

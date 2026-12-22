@@ -302,6 +302,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
     }
 
     private static final int MENU_ITEM_FILTER = 1;
+    private static final int MENU_ITEM_SEARCH = 2;
 
     /**
      * Обёртка-"остров" вокруг настоящего FragmentContextView: скругление и боковые
@@ -383,11 +384,14 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         }
 
         ActionBarMenu menu = actionBar.createMenu();
+        menu.addItem(MENU_ITEM_SEARCH, org.telegram.messenger.R.drawable.outline_header_search);
         org.telegram.ui.ActionBar.ActionBarMenuItem menuItem = menu.addItem(MENU_ITEM_FILTER, org.telegram.messenger.R.drawable.ic_ab_other);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
-                if (id == MENU_ITEM_FILTER) {
+                if (id == MENU_ITEM_SEARCH) {
+                    presentFragment(new PotokFeedSearchFragment());
+                } else if (id == MENU_ITEM_FILTER) {
                     PotokDebugLog.log("PotokFeedLogo", "Клик: три точки — открываем меню ленты");
                     showThreeDotsMenu(context, menuItem);
                 }

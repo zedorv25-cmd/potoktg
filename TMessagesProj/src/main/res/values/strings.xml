@@ -10875,4 +10875,9 @@
     <string name="PotokSavedEmpty">No saved posts yet. Tap the bookmark next to a post in the feed.</string>
     <string name="PotokSavedOpenInChannel">Open in channel</string>
     <string name="PotokSavedRemove">Remove from saved</string>
+    <string name="PotokIncognitoTitle">Incognito mode</string>
+    <string name="PotokIncognitoIntro">You appear offline, and the other person will not see that you have read their message.</string>
+    <string name="PotokIncognitoGotIt">Got it</string>
+    <string name="PotokIncognitoOn">on</string>
+    <string name="PotokIncognitoOff">off</string>
 </resources>

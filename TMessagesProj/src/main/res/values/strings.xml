@@ -10880,4 +10880,9 @@
     <string name="PotokIncognitoGotIt">Got it</string>
     <string name="PotokIncognitoOn">on</string>
     <string name="PotokIncognitoOff">off</string>
+    <string name="PotokSearchHint">Search the feed</string>
+    <string name="PotokSearchStart">Type a word to search</string>
+    <string name="PotokSearchLoading">Searching…</string>
+    <string name="PotokSearchFound">Found in the last 30 days</string>
+    <string name="PotokSearchNone">Nothing found in the last month</string>
 </resources>

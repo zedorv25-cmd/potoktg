@@ -452,6 +452,25 @@ public class PotokFeedPostCell extends LinearLayout {
     private ImageView menuButton;
     private ImageView forwardButton;
     private ImageView saveButton;
+    private String highlightQuery; // слово поиска, которое подсвечиваем в тексте
+
+    public void setHighlight(String query) {
+        highlightQuery = query;
+    }
+
+    private void applyHighlight(android.text.Spannable text) {
+        if (highlightQuery == null || highlightQuery.length() < 2) return;
+        String low = text.toString().toLowerCase(java.util.Locale.ROOT);
+        String q = highlightQuery.toLowerCase(java.util.Locale.ROOT);
+        int from = 0;
+        while (true) {
+            int idx = low.indexOf(q, from);
+            if (idx < 0) break;
+            text.setSpan(new android.text.style.BackgroundColorSpan(0x663b82c4), idx, idx + q.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            from = idx + q.length();
+        }
+    }
+
     private boolean savedMode; // карточка показана на вкладке «Из ленты» в Избранном
 
     public void setSavedMode(boolean value) {
@@ -1535,6 +1554,9 @@ public class PotokFeedPostCell extends LinearLayout {
                 android.text.SpannableString sp = new android.text.SpannableString(caption);
                 AndroidUtilities.addLinksSafe(sp, android.text.util.Linkify.WEB_URLS, false, true);
                 caption = sp;
+            }
+            if (caption instanceof android.text.Spannable) {
+                applyHighlight((android.text.Spannable) caption);
             }
             textView.setText(caption);
             // Обычный LinkMovementMethod.getInstance() имеет системный побочный

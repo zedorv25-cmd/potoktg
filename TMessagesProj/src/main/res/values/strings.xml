@@ -10885,4 +10885,19 @@
     <string name="PotokSearchLoading">Searching…</string>
     <string name="PotokSearchFound">Found in the last 30 days</string>
     <string name="PotokSearchNone">Nothing found in the last month</string>
+    <string name="PotokSearchPeriod7">7 days</string>
+    <string name="PotokSearchPeriod30">30 days</string>
+    <string name="PotokSearchPeriod90">3 months</string>
+    <string name="PotokSearchPeriodAll">All time</string>
+    <string name="PotokSearchPeriodLabel">Period: %1$s</string>
+    <string name="PotokSearchAllChannels">All channels</string>
+    <string name="PotokSearchChannelsN">Channels: %1$d</string>
+    <string name="PotokSearchChannelsTitle">Where to search</string>
+    <string name="PotokSearchSelectAll">Select all</string>
+    <string name="PotokSearchClearAll">Clear all</string>
+    <string name="PotokSearchDone">Done</string>
+    <string name="PotokSearchOfTotal">%1$d of %2$d</string>
+    <string name="PotokSearchResultsCount">Results: %1$d</string>
+    <string name="PotokSearchAsList">As list</string>
+    <string name="PotokSearchInFeed">In feed</string>
 </resources>

@@ -333,4 +333,19 @@
     <string name="PotokSearchLoading">Ищем…</string>
     <string name="PotokSearchFound">Найдено за последние 30 дней</string>
     <string name="PotokSearchNone">Ничего не найдено за последний месяц</string>
+    <string name="PotokSearchPeriod7">7 дней</string>
+    <string name="PotokSearchPeriod30">30 дней</string>
+    <string name="PotokSearchPeriod90">3 месяца</string>
+    <string name="PotokSearchPeriodAll">Всё время</string>
+    <string name="PotokSearchPeriodLabel">Период: %1$s</string>
+    <string name="PotokSearchAllChannels">Все каналы</string>
+    <string name="PotokSearchChannelsN">Каналов: %1$d</string>
+    <string name="PotokSearchChannelsTitle">Где искать</string>
+    <string name="PotokSearchSelectAll">Выбрать все</string>
+    <string name="PotokSearchClearAll">Снять все</string>
+    <string name="PotokSearchDone">Готово</string>
+    <string name="PotokSearchOfTotal">%1$d из %2$d</string>
+    <string name="PotokSearchResultsCount">Результатов: %1$d</string>
+    <string name="PotokSearchAsList">Списком</string>
+    <string name="PotokSearchInFeed">В ленте</string>
 </resources>

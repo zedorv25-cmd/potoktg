@@ -1438,7 +1438,7 @@ public class LocaleController {
             }
             if (value == null) {
                 try {
-                    value = ApplicationLoader.applicationContext.getString(res);
+                    value = key != null && key.startsWith("Potok") ? org.telegram.ui.PotokStrings.get(res) : ApplicationLoader.applicationContext.getString(res);
                 } catch (Exception e) {
                     if (fallbackRes != 0) {
                         try {

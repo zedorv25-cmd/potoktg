@@ -60,7 +60,7 @@ public class PotokRecommendedBlockCell extends LinearLayout {
         title.setPadding(dp(8), dp(4), dp(8), dp(8));
         title.addView(line(context, accent), new LayoutParams(0, dp(1), 1f));
         TextView label = new TextView(context);
-        label.setText("РЕКОМЕНДОВАННЫЕ");
+        label.setText(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokRecommendedTitle));
         label.setTextSize(17);
         label.setTypeface(AndroidUtilities.bold());
         label.setTextColor(accent);
@@ -171,11 +171,11 @@ public class PotokRecommendedBlockCell extends LinearLayout {
         menu.setColorFilter(Theme.getColor(Theme.key_chat_inTimeText));
         menu.setScaleType(ImageView.ScaleType.CENTER);
         menu.setOnClickListener(v -> ItemOptions.makeOptions(fragment, v)
-                .add(R.drawable.msg_cancel, "Не интересно", () -> {
+                .add(R.drawable.msg_cancel, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokNotInterested), () -> {
                     PotokRecommendations.hide(rec.chat.id);
                     onHidden.run();
                 })
-                .add(R.drawable.msg_report, "Пожаловаться", () -> ReportBottomSheet.openChat(account, context, -rec.chat.id))
+                .add(R.drawable.msg_report, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokReport), () -> ReportBottomSheet.openChat(account, context, -rec.chat.id))
                 .show());
         header.addView(menu, LayoutHelper.createLinear(36, 40));
         card.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
@@ -201,7 +201,7 @@ public class PotokRecommendedBlockCell extends LinearLayout {
         card.addView(text, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f, 0, 10, 8, 10, 4));
 
         TextView more = new TextView(context);
-        more.setText("ещё");
+        more.setText(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokMore));
         more.setTextSize(14);
         more.setTextColor(blue);
         more.setGravity(Gravity.CENTER);
@@ -224,7 +224,7 @@ public class PotokRecommendedBlockCell extends LinearLayout {
         final boolean[] expanded = {false};
         more.setOnClickListener(v -> {
             expanded[0] = !expanded[0];
-            more.setText(expanded[0] ? "свернуть" : "ещё");
+            more.setText(expanded[0] ? org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokCollapse) : org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokMore));
             int from = card.getHeight();
             int to = dp(CARD_HEIGHT);
             if (expanded[0]) {
@@ -264,13 +264,13 @@ public class PotokRecommendedBlockCell extends LinearLayout {
         join.setBackground(joinBg);
         TLRPC.Chat current = MessagesController.getInstance(account).getChat(rec.chat.id);
         boolean joined = current != null && !current.left && !current.kicked;
-        join.setText(joined ? "Вы подписаны" : "Подписаться");
+        join.setText(joined ? org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokSubscribed) : org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokSubscribe));
         join.setOnClickListener(v -> {
             TLRPC.Chat chat = MessagesController.getInstance(account).getChat(rec.chat.id);
             if (chat != null && !chat.left && !chat.kicked) return;
             MessagesController.getInstance(account).addUserToChat(rec.chat.id,
                     UserConfig.getInstance(account).getCurrentUser(), 0, null, fragment,
-                    () -> join.setText("Вы подписаны"));
+                    () -> join.setText(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokSubscribed)));
         });
         card.addView(join, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, 0, 10, 0, 10, 10));
         return card;

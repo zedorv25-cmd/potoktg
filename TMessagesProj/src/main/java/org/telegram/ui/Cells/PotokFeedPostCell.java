@@ -797,7 +797,7 @@ public class PotokFeedPostCell extends LinearLayout {
         expandButton = new TextView(context);
         expandButton.setTextSize(14);
         expandButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
-        expandButton.setText("ещё");
+        expandButton.setText(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokMore));
         expandButton.setVisibility(GONE);
         expandButton.setPadding(dp(16), dp(5), dp(16), dp(5));
         android.graphics.drawable.GradientDrawable expandBg = new android.graphics.drawable.GradientDrawable();
@@ -1368,7 +1368,7 @@ public class PotokFeedPostCell extends LinearLayout {
         }
         textView.setEllipsize(null);
         textView.setMaxLines(Integer.MAX_VALUE);
-        expandButton.setText(expand ? "свернуть" : "ещё");
+        expandButton.setText(expand ? org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokCollapse) : org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokMore));
         android.text.Layout layout;
         if (textView.getWidth() == 0) {
             finishTextAnimation(expand);
@@ -1450,7 +1450,7 @@ public class PotokFeedPostCell extends LinearLayout {
             if (dateDay == day && dateYear == year) {
                 return timePart;
             } else if (dateYear == year && dateDay + 1 == day) {
-                return "вчера в " + timePart;
+                return String.format(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokYesterdayAt), timePart);
             } else {
                 String datePart = LocaleController.getInstance().getFormatterYearMax().format(new java.util.Date(dateMs));
                 return datePart + " " + timePart;
@@ -1526,7 +1526,7 @@ public class PotokFeedPostCell extends LinearLayout {
         }
         setTextHeight(LayoutHelper.WRAP_CONTENT);
         textView.setEllipsize(TextUtils.TruncateAt.END);
-        expandButton.setText("ещё");
+        expandButton.setText(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokMore));
         expandButton.setVisibility(GONE);
         // Фикс: если ячейка переиспользуется, пока старый запрос комментариев ещё летит —
         // сбрасываем флаг и прозрачность, иначе кнопка комментариев нового поста может
@@ -1731,13 +1731,13 @@ public class PotokFeedPostCell extends LinearLayout {
             audioWaveformView.setVisibility(voice ? VISIBLE : GONE);
             audioSeekBarView.setVisibility(voice ? GONE : VISIBLE);
             if (voice) {
-                audioTitleView.setText("Голосовое сообщение");
+                audioTitleView.setText(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokVoiceMessage));
                 audioWaveformView.setMessageObject(audioMessageObject);
                 audioSeekBarView.setMessageObject(null);
             } else {
                 String title = audioMessageObject.getMusicTitle();
                 String performer = audioMessageObject.getMusicAuthor();
-                audioTitleView.setText(!TextUtils.isEmpty(title) ? title : "Аудио");
+                audioTitleView.setText(!TextUtils.isEmpty(title) ? title : org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokAudio));
                 // Текст выставляем всегда (даже если сейчас будет скрыт) — итоговую
                 // видимость/кроссфейд строки 2 авторитетно решает
                 // updateAudioSeekRowVisibility() ниже.
@@ -2998,10 +2998,10 @@ public class PotokFeedPostCell extends LinearLayout {
             // референсе Plus Messenger), если несколько — просто количество.
             final String deleteLabel = cachedFilesToDelete.size() == 1
                 ? cachedFilesToDelete.get(0).getName()
-                : cachedFilesToDelete.size() + " файлов";
+                : String.format(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokFilesCount), cachedFilesToDelete.size());
             ActionBarMenuSubItem clearCache = new ActionBarMenuSubItem(getContext(), idx == 0, false, null);
             clearCache.setMinimumWidth(AndroidUtilities.dp(200));
-            clearCache.setTextAndIcon("Удалить из кэша", org.telegram.messenger.R.drawable.msg_clearcache);
+            clearCache.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokDeleteFromCache), org.telegram.messenger.R.drawable.msg_clearcache);
             layout.addView(clearCache);
             clearCache.setOnClickListener(v -> {
                 if (postMenuWindow != null) postMenuWindow.dismiss();
@@ -3010,10 +3010,10 @@ public class PotokFeedPostCell extends LinearLayout {
                 // текст ("Удалить из кэша" / имя файла / "Очистить X?" / "Вы можете
                 // скачать файл позже"), но с явным выбором вместо одной кнопки "OK".
                 AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
-                builder.setTitle("Удалить из кэша");
-                builder.setMessage(deleteLabel + "\n\nОчистить " + AndroidUtilities.formatFileSize(finalTotalDeleteSize) + "?\n\nВы можете скачать файл позже");
-                builder.setNegativeButton("Отмена", null);
-                builder.setPositiveButton("Да", (d, w) -> {
+                builder.setTitle(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokDeleteFromCache));
+                builder.setMessage(String.format(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokDeleteFileMessage), deleteLabel, AndroidUtilities.formatFileSize(finalTotalDeleteSize)));
+                builder.setNegativeButton(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.Cancel), null);
+                builder.setPositiveButton(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokYes), (d, w) -> {
                     FileLoader.getInstance(deleteAccount).deleteFiles(cachedFilesToDelete, 0);
                     // Видео в этом посте (если было) было проигрываемым напрямую из кэша —
                     // теперь файла нет, нужно перепривязать карусель, чтобы плашка загрузки
@@ -3098,7 +3098,7 @@ public class PotokFeedPostCell extends LinearLayout {
         // Переслать без автора
         ActionBarMenuSubItem forwardNoAuthor = new ActionBarMenuSubItem(getContext(), false, false, null);
         forwardNoAuthor.setMinimumWidth(AndroidUtilities.dp(200));
-        forwardNoAuthor.setTextAndIcon("Переслать без автора", org.telegram.messenger.R.drawable.msg_forward_replace);
+        forwardNoAuthor.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokForwardNoAuthor), org.telegram.messenger.R.drawable.msg_forward_replace);
         layout.addView(forwardNoAuthor);
         forwardNoAuthor.setOnClickListener(v -> {
             if (postMenuWindow != null) postMenuWindow.dismiss();
@@ -3144,7 +3144,7 @@ public class PotokFeedPostCell extends LinearLayout {
             final TLRPC.Chat channelToHide = currentChannel;
             ActionBarMenuSubItem hideChannel = new ActionBarMenuSubItem(getContext(), false, false, null);
             hideChannel.setMinimumWidth(AndroidUtilities.dp(200));
-            hideChannel.setTextAndIcon("Не показывать посты из этого канала", org.telegram.messenger.R.drawable.msg_block2);
+            hideChannel.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokHideChannel), org.telegram.messenger.R.drawable.msg_block2);
             hideChannel.setColors(Theme.getColor(Theme.key_text_RedRegular), Theme.getColor(Theme.key_text_RedRegular));
             layout.addView(hideChannel);
             hideChannel.setOnClickListener(v -> {
@@ -6338,7 +6338,7 @@ public class PotokFeedPostCell extends LinearLayout {
             voteButton.setTextSize(14);
             voteButton.setTypeface(AndroidUtilities.bold());
             voteButton.setGravity(Gravity.START);
-            voteButton.setText("Проголосовать");
+            voteButton.setText(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokPollVote));
             voteButton.setPadding(0, dp(10), 0, dp(4));
             voteButton.setVisibility(GONE);
             voteButton.setOnClickListener(v -> {
@@ -6368,16 +6368,16 @@ public class PotokFeedPostCell extends LinearLayout {
             // Тип опроса — та же формулировка, что использует оригинальный клиент.
             String type;
             if (poll.quiz) {
-                type = "Викторина";
+                type = org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokPollQuiz);
             } else if (poll.public_voters) {
-                type = "Опрос";
+                type = org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokPollPoll);
             } else {
-                type = "Анонимный опрос";
+                type = org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokPollAnonymous);
             }
             if (poll.closed) {
-                type += " • завершён";
+                type += " • " + org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokPollClosed);
             } else if (poll.multiple_choice) {
-                type += " • можно выбрать несколько";
+                type += " • " + org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokPollMultiple);
             }
             typeLabel.setText(type);
             questionView.setText(poll.question != null ? poll.question.text : "");

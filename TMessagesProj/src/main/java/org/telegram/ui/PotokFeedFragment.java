@@ -977,7 +977,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         filterMenuView.setOrientation(LinearLayout.VERTICAL);
 
         ActionBarMenuSubItem backItem = new ActionBarMenuSubItem(context, true, false, null);
-        backItem.setTextAndIcon("Назад", org.telegram.messenger.R.drawable.ic_ab_back);
+        backItem.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokBack), org.telegram.messenger.R.drawable.ic_ab_back);
         backItem.setMinimumWidth(AndroidUtilities.dp(220));
         backItem.setOnClickListener(v -> layout.getSwipeBack().closeForeground());
         filterMenuView.addView(backItem);
@@ -1028,7 +1028,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         filterMenuView.addView(new ActionBarPopupWindow.GapView(context, null), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
 
         ActionBarMenuSubItem applyItem = new ActionBarMenuSubItem(context, false, true, null);
-        applyItem.setTextAndIcon("Применить", org.telegram.messenger.R.drawable.msg_check_s);
+        applyItem.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokApply), org.telegram.messenger.R.drawable.msg_check_s);
         applyItem.setMinimumWidth(AndroidUtilities.dp(220));
         applyItem.setOnClickListener(v -> {
             hiddenChannelIds = new HashSet<>(pendingHidden);
@@ -1047,7 +1047,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         mediaMenuView.setOrientation(LinearLayout.VERTICAL);
 
         ActionBarMenuSubItem mediaBackItem = new ActionBarMenuSubItem(context, true, false, null);
-        mediaBackItem.setTextAndIcon("Назад", org.telegram.messenger.R.drawable.ic_ab_back);
+        mediaBackItem.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokBack), org.telegram.messenger.R.drawable.ic_ab_back);
         mediaBackItem.setMinimumWidth(AndroidUtilities.dp(220));
         mediaBackItem.setOnClickListener(v -> layout.getSwipeBack().closeForeground());
         mediaMenuView.addView(mediaBackItem);
@@ -1059,7 +1059,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         // аудио всегда качает и показывает/проигрывает независимо от этих настроек
         // (см. использование isAutoload*Enabled в PotokFeedPostCell.CarouselAdapter).
         TextCheckCell photoCell = new TextCheckCell(context, 16);
-        photoCell.setTextAndCheck("Скачивать фото", isAutoloadPhotoEnabled(context), true);
+        photoCell.setTextAndCheck(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokDownloadPhotos), isAutoloadPhotoEnabled(context), true);
         photoCell.setOnClickListener(v -> {
             boolean newValue = !isAutoloadPhotoEnabled(context);
             setAutoloadEnabled(context, PREFS_KEY_AUTOLOAD_PHOTO, newValue);
@@ -1068,7 +1068,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         mediaMenuView.addView(photoCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
 
         TextCheckCell videoCell = new TextCheckCell(context, 16);
-        videoCell.setTextAndCheck("Скачивать видео", isAutoloadVideoEnabled(context), true);
+        videoCell.setTextAndCheck(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokDownloadVideos), isAutoloadVideoEnabled(context), true);
         videoCell.setOnClickListener(v -> {
             boolean newValue = !isAutoloadVideoEnabled(context);
             setAutoloadEnabled(context, PREFS_KEY_AUTOLOAD_VIDEO, newValue);
@@ -1077,7 +1077,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         mediaMenuView.addView(videoCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
 
         TextCheckCell audioCell = new TextCheckCell(context, 16);
-        audioCell.setTextAndCheck("Скачивать аудио", isAutoloadAudioEnabled(context), false);
+        audioCell.setTextAndCheck(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokDownloadAudio), isAutoloadAudioEnabled(context), false);
         audioCell.setOnClickListener(v -> {
             boolean newValue = !isAutoloadAudioEnabled(context);
             setAutoloadEnabled(context, PREFS_KEY_AUTOLOAD_AUDIO, newValue);
@@ -1089,7 +1089,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
 
         // ------------------------------------------------------------ главный список пунктов
         ActionBarMenuSubItem filterItem = new ActionBarMenuSubItem(context, true, false, null);
-        filterItem.setTextAndIcon("Фильтр каналов", org.telegram.messenger.R.drawable.menu_tag_filter);
+        filterItem.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokChannelFilter), org.telegram.messenger.R.drawable.menu_tag_filter);
         filterItem.setMinimumWidth(AndroidUtilities.dp(220));
         filterItem.setOnClickListener(v -> {
             if (allChannels.isEmpty()) {
@@ -1101,7 +1101,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         layout.addView(filterItem);
 
         ActionBarMenuSubItem markReadItem = new ActionBarMenuSubItem(context, false, false, null);
-        markReadItem.setTextAndIcon("Отметить всё просмотренным", org.telegram.messenger.R.drawable.msg_markread);
+        markReadItem.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokMarkAllRead), org.telegram.messenger.R.drawable.msg_markread);
         markReadItem.setMinimumWidth(AndroidUtilities.dp(220));
         markReadItem.setOnClickListener(v -> {
             if (threeDotsMenuWindow != null) threeDotsMenuWindow.dismiss();
@@ -1110,13 +1110,13 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         layout.addView(markReadItem);
 
         ActionBarMenuSubItem mediaSettingsItem = new ActionBarMenuSubItem(context, false, false, null);
-        mediaSettingsItem.setTextAndIcon("Настройки медиа", org.telegram.messenger.R.drawable.msg_photo_settings);
+        mediaSettingsItem.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokMediaSettings), org.telegram.messenger.R.drawable.msg_photo_settings);
         mediaSettingsItem.setMinimumWidth(AndroidUtilities.dp(220));
         mediaSettingsItem.setOnClickListener(v -> layout.getSwipeBack().openForeground(mediaMenuIndex));
         layout.addView(mediaSettingsItem);
 
         ActionBarMenuSubItem clearCacheItem = new ActionBarMenuSubItem(context, false, false, null);
-        clearCacheItem.setTextAndIcon("Очистка кэша", org.telegram.messenger.R.drawable.msg_clearcache);
+        clearCacheItem.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokClearCache), org.telegram.messenger.R.drawable.msg_clearcache);
         clearCacheItem.setMinimumWidth(AndroidUtilities.dp(220));
         clearCacheItem.setOnClickListener(v -> {
             if (threeDotsMenuWindow != null) threeDotsMenuWindow.dismiss();
@@ -1125,7 +1125,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         layout.addView(clearCacheItem);
 
         ActionBarMenuSubItem feedbackItem = new ActionBarMenuSubItem(context, false, true, null);
-        feedbackItem.setTextAndIcon("Обратная связь", org.telegram.messenger.R.drawable.msg_help);
+        feedbackItem.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokFeedback), org.telegram.messenger.R.drawable.msg_help);
         feedbackItem.setMinimumWidth(AndroidUtilities.dp(220));
         layout.addView(feedbackItem);
 
@@ -1730,17 +1730,16 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
             }
         }
         if (filesToDelete.isEmpty()) {
-            android.widget.Toast.makeText(context, "Кэш ленты пуст", android.widget.Toast.LENGTH_SHORT).show();
+            android.widget.Toast.makeText(context, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokCacheEmpty), android.widget.Toast.LENGTH_SHORT).show();
             return;
         }
         final long finalTotalSize = totalSize;
         final int account = UserConfig.selectedAccount;
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle("Очистка кэша");
-        builder.setMessage("Удалить весь скачанный медиаконтент ленты?\n\nОчистить "
-            + AndroidUtilities.formatFileSize(finalTotalSize) + "?\n\nВы можете скачать файлы позже");
-        builder.setNegativeButton("Отмена", null);
-        builder.setPositiveButton("Да", (d, w) -> {
+        builder.setTitle(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokClearCache));
+        builder.setMessage(String.format(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokClearCacheMessage), AndroidUtilities.formatFileSize(finalTotalSize)));
+        builder.setNegativeButton(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.Cancel), null);
+        builder.setPositiveButton(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokYes), (d, w) -> {
             FileLoader.getInstance(account).deleteFiles(filesToDelete, 0);
             if (listView != null && listView.getAdapter() != null) {
                 listView.getAdapter().notifyDataSetChanged();

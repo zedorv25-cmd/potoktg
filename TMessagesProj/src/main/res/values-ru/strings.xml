@@ -397,16 +397,6 @@
     <string name="PotokPropComments">Комментарии</string>
     <string name="PotokShowOriginal">Скрыть перевод</string>
     <string name="PotokTranslation">Перевод</string>
-    <string name="PotokTranslateSettings">Перевод постов</string>
-    <string name="PotokTranslateTo">Переводить на</string>
-    <string name="PotokDownload">Скачать</string>
-    <string name="PotokTranslateReady">Скачан</string>
-    <string name="PotokTranslateDownloading">Загрузка…</string>
-    <string name="PotokTranslateDownloadTitle">Скачать язык?</string>
-    <string name="PotokTranslateDownloadText">Языковые пакеты: %1$s. Около %2$d МБ.</string>
-    <string name="PotokTranslateDeleteText">Удалить языковой пакет?</string>
-    <string name="PotokTranslateUnsupported">Этот язык пока не поддерживается</string>
-    <string name="PotokTranslateSameLanguage">Пост уже на этом языке</string>
     <string name="PotokTranslateFailed">Не удалось перевести. Проверьте связь</string>
     <string name="PotokAiLimit">Дневной лимит ИИ-перевода закончился, перевожу обычным</string>
     <string name="PotokAiMark">ИИ</string>

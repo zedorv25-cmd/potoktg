@@ -291,7 +291,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
             return;
         }*/
 
-        String lang = toLanguage;
+        String lang = toLanguage != null ? toLanguage : "en";
         if (lang != null) {
             lang = lang.split("_")[0];
         }
@@ -335,6 +335,9 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
             return;
         }
 
+        // сначала ИИ-перевод Telegram, при неудаче или лимите — обычный
+        final String potokLang = lang;
+        final Runnable plain = () -> {
         TLRPC.TL_messages_translateText req = new TLRPC.TL_messages_translateText();
         if (reqPeer != null) {
             req.flags |= 1;
@@ -348,7 +351,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
 //            req.flags |= 4;
 //            req.from_lang = fromLanguage;
 //        }
-        req.to_lang = normalizeLanguage(lang);
+        req.to_lang = normalizeLanguage(potokLang);
         reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> {
             AndroidUtilities.runOnUIThread(() -> {
                 reqId = null;
@@ -376,6 +379,27 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                 }
             });
         });
+        };
+        int aiRequest = org.telegram.ui.PotokMessageTools.translateAi(currentAccount, textWithEntities, potokLang, (result, ai) -> {
+            if (isDismissed() || !potokLang.equals(toLanguage == null ? null : potokNormalize(toLanguage))) return;
+            reqId = null;
+            if (result == null || result.text == null) {
+                plain.run();
+                return;
+            }
+            firstTranslation = false;
+            TLRPC.TL_textWithEntities text = preprocess(textWithEntities, result);
+            CharSequence translated = SpannableStringBuilder.valueOf(text.text);
+            MessageObject.addEntitiesToText(translated, text.entities, false, true, false, false);
+            textView.setText(preprocessText(translated));
+            adapter.updateMainView(textViewContainer);
+        });
+        if (aiRequest != 0) reqId = aiRequest;
+    }
+
+    private static String potokNormalize(String lang) {
+        lang = lang.split("_")[0];
+        return "nb".equals(lang) ? "no" : lang;
     }
 
     public static final String[] userAgents = new String[] {

@@ -59,7 +59,6 @@ import org.telegram.ui.Components.SeekBar;
 import org.telegram.ui.Components.SeekBarWaveform;
 import org.telegram.ui.PhotoViewer;
 import org.telegram.ui.PotokFeedFragment;
-import org.telegram.ui.PotokDebugLog;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
@@ -655,18 +654,12 @@ public class PotokFeedPostCell extends LinearLayout {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        PotokDebugLog.d("VIDEOPLAY", "OUTER_FEED_CELL ATTACH post="
-            + (currentMessage != null ? currentMessage.getId() : -1)
-            + " cellHash=" + System.identityHashCode(this));
         logCarouselMediaDiagState("OUTER_ATTACH");
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        PotokDebugLog.d("VIDEOPLAY", "OUTER_FEED_CELL DETACH post="
-            + (currentMessage != null ? currentMessage.getId() : -1)
-            + " cellHash=" + System.identityHashCode(this));
         logCarouselMediaDiagState("OUTER_DETACH");
     }
 
@@ -680,9 +673,6 @@ public class PotokFeedPostCell extends LinearLayout {
             RecyclerView.ViewHolder vh = carouselView.getChildViewHolder(child);
             if (vh instanceof CarouselAdapter.MediaHolder) {
                 CarouselAdapter.MediaHolder mh = (CarouselAdapter.MediaHolder) vh;
-                PotokDebugLog.d("VIDEOPLAY", moment + " childIdx=" + i
-                    + " lastAutoplayDocumentId=" + mh.lastAutoplayDocumentId
-                    + " " + mediaDiagSnapshot(mh.img));
             }
         }
     }
@@ -994,7 +984,6 @@ public class PotokFeedPostCell extends LinearLayout {
         // Если да — подтверждает что дело именно в геометрии клиппинга
         // (что и есть, судя по анализу выше), а не в декодере/повороте кадра.
         if (DEBUG_DISABLE_ROUND_MASK) {
-            PotokDebugLog.d("ROUNDVID_MASK", "DEBUG_DISABLE_ROUND_MASK=true — круглая маска ОТКЛЮЧЕНА для теста");
         }
         // ⚠️ НЕ WRAP_CONTENT: WRAP_CONTENT меряется по фактическим LayoutParams
         // детей (roundVideoImage/roundVideoDownloadButton), которые ВСЕГДА
@@ -1079,17 +1068,8 @@ public class PotokFeedPostCell extends LinearLayout {
         // визуальный множитель) и картинку внутри (её фактический layout size,
         // который ДОЛЖЕН всегда быть roundVideoBigSize независимо от состояния).
         roundVideoContainer.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            PotokDebugLog.d("ROUNDVID_MASK", "roundVideoContainer onLayout w=" + (right - left) + " h=" + (bottom - top)
-                + " scaleX=" + roundVideoContainer.getScaleX() + " scaleY=" + roundVideoContainer.getScaleY()
-                + " pivotX=" + roundVideoContainer.getPivotX() + " pivotY=" + roundVideoContainer.getPivotY()
-                + " lpW=" + roundVideoContainer.getLayoutParams().width + " lpH=" + roundVideoContainer.getLayoutParams().height
-                + " clipChildren=" + roundVideoContainer.getClipChildren()
-                + " roundVideoOpened=" + roundVideoOpened + " roundVideoMessageId=" + (roundVideoMessageObject != null ? roundVideoMessageObject.getId() : -1));
         });
         roundVideoImage.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            PotokDebugLog.d("ROUNDVID_MASK", "roundVideoImage onLayout w=" + (right - left) + " h=" + (bottom - top)
-                + " expectedBigSize=" + roundVideoBigSize
-                + " roundVideoOpened=" + roundVideoOpened + " roundVideoMessageId=" + (roundVideoMessageObject != null ? roundVideoMessageObject.getId() : -1));
         });
 
         // Кнопка/кольцо загрузки для ещё не скачанного файла — тот же самый
@@ -1488,8 +1468,6 @@ public class PotokFeedPostCell extends LinearLayout {
             long now = System.currentTimeMillis();
             if (now - lastSetPostStackLogTime > 1000) {
                 lastSetPostStackLogTime = now;
-                PotokDebugLog.d("GHOST", "setPost CALLED post=" + messages.get(0).getId() + " stack="
-                    + android.util.Log.getStackTraceString(new Throwable()).replace("\n", " <- "));
             }
         }
         currentMessages = messages;
@@ -1511,8 +1489,6 @@ public class PotokFeedPostCell extends LinearLayout {
         // не может пережить весь жизненный цикл ячейки.
         int correctedRoundVideoBigSize = getCorrectedRoundVideoBigSize();
         if (correctedRoundVideoBigSize != roundVideoBigSize && correctedRoundVideoBigSize > 0) {
-            PotokDebugLog.d("ROUNDVID_MASK", "setPost: roundVideoBigSize CORRECTED from " + roundVideoBigSize
-                + " to " + correctedRoundVideoBigSize + " msgId=" + messageObject.getId());
             roundVideoBigSize = correctedRoundVideoBigSize;
             roundVideoImage.getImageReceiver().setRoundRadius(DEBUG_DISABLE_ROUND_MASK ? 0 : roundVideoBigSize / 2);
             ViewGroup.LayoutParams imgLp = roundVideoImage.getLayoutParams();
@@ -1724,11 +1700,6 @@ public class PotokFeedPostCell extends LinearLayout {
         // только один из двух messages (баг где-то между buildChannelItems и
         // сюда, например при пересборке FeedItem->cellData).
         if (isPoll) {
-            PotokDebugLog.d("PotokFeedLogo", "POLL_RENDER post=" + pollMessage.getId()
-                + " messages.size()=" + messages.size()
-                + " mediaMessages.size()=" + mediaMessages.size()
-                + " всеIds=" + java.util.Arrays.toString(
-                    messages.stream().map(MessageObject::getId).toArray()));
         }
 
         if (isPoll) {
@@ -1804,17 +1775,9 @@ public class PotokFeedPostCell extends LinearLayout {
             // хотя на экране видно большое (открытое, играющее) видео.
             {
                 boolean actuallyPlaying = MediaController.getInstance().isPlayingMessage(roundVideoMo);
-                PotokDebugLog.d("ROUNDVID_SEEK", "bind roundVideo id=" + roundVideoMo.getId()
-                    + " sameRoundVideo=" + sameRoundVideo + " roundVideoOpened(before)=" + roundVideoOpened
-                    + " mediaControllerIsPlayingThisMessage=" + actuallyPlaying
-                    + " cellInstance=@" + System.identityHashCode(this));
                 // ⚠️ TARGETPOST — безусловно, каждый bind этого конкретного поста
                 // в ленте (RecyclerView может биндить его многократно при скролле).
-                if (roundVideoMo.getId() == PotokDebugLog.TARGET_MESSAGE_ID) {
-                    PotokDebugLog.d("TARGETPOST", "FEED bind msgId=" + roundVideoMo.getId()
-                        + " sameRoundVideo=" + sameRoundVideo + " roundVideoOpened(before)=" + roundVideoOpened
-                        + " mediaControllerIsPlayingThisMessage=" + actuallyPlaying
-                        + " cellInstance=@" + System.identityHashCode(this));
+                if (roundVideoMo.getId() == Long.MIN_VALUE) {
                 }
             }
             if (!sameRoundVideo) {
@@ -1837,24 +1800,13 @@ public class PotokFeedPostCell extends LinearLayout {
             // ветку в ImageReceiver и сдвигает pivot scale. Логируем ДО и СРАЗУ
             // ПОСЛЕ applyRoundVideoScale(), без гейта на "изменилось", чтобы
             // поймать именно это несовпадение по времени.
-            if (!sameRoundVideo && roundVideoMo.getId() == PotokDebugLog.THEORY_VIEWHOLDER_MSGID) {
-                PotokDebugLog.d("THEORYCHECK", "VIEWHOLDER_REUSE_BEFORE msgId=" + roundVideoMo.getId()
-                    + " cellInstance=@" + System.identityHashCode(this)
-                    + " staleContainerW=" + roundVideoContainer.getWidth() + " staleContainerH=" + roundVideoContainer.getHeight()
-                    + " staleScaleX=" + roundVideoContainer.getScaleX() + " staleScaleY=" + roundVideoContainer.getScaleY()
-                    + " staleLpW=" + roundVideoContainer.getLayoutParams().width + " staleLpH=" + roundVideoContainer.getLayoutParams().height);
+            if (!sameRoundVideo && roundVideoMo.getId() == Long.MIN_VALUE) {
             }
             // Применяем масштаб БЕЗ анимации при биндe — анимация нужна только
             // на осознанный тап пользователя (см. openRoundVideo/closeRoundVideo),
             // а не при переиспользовании ViewHolder'а на новый пост.
             applyRoundVideoScale(!roundVideoOpened, false);
-            if (!sameRoundVideo && roundVideoMo.getId() == PotokDebugLog.THEORY_VIEWHOLDER_MSGID) {
-                PotokDebugLog.d("THEORYCHECK", "VIEWHOLDER_REUSE_AFTER msgId=" + roundVideoMo.getId()
-                    + " cellInstance=@" + System.identityHashCode(this)
-                    + " nowContainerW=" + roundVideoContainer.getWidth() + " nowContainerH=" + roundVideoContainer.getHeight()
-                    + " nowScaleX=" + roundVideoContainer.getScaleX() + " nowScaleY=" + roundVideoContainer.getScaleY()
-                    + " nowLpW=" + roundVideoContainer.getLayoutParams().width + " nowLpH=" + roundVideoContainer.getLayoutParams().height
-                    + " LAYOUT_NOT_YET_APPLIED=" + (roundVideoContainer.getLayoutParams().width != roundVideoContainer.getWidth()));
+            if (!sameRoundVideo && roundVideoMo.getId() == Long.MIN_VALUE) {
             }
 
             TLRPC.Document document = roundVideoMo.getDocument();
@@ -2228,7 +2180,7 @@ public class PotokFeedPostCell extends LinearLayout {
      * создавало иллюзию "constant scale" в логах прошлой сессии).
      */
     private void logTargetPostScaleSettled(String phase, float target, boolean small) {
-        if (roundVideoMessageObject == null || roundVideoMessageObject.getId() != PotokDebugLog.TARGET_MESSAGE_ID) {
+        if (roundVideoMessageObject == null || roundVideoMessageObject.getId() != Long.MIN_VALUE) {
             return;
         }
         // ⚠️ Ключевая проверка гипотезы "полумесяц из-за outline-обрезки САМОЙ
@@ -2239,15 +2191,6 @@ public class PotokFeedPostCell extends LinearLayout {
         int containerTop = roundVideoContainer.getTop();
         int containerRight = containerLeft + Math.round(roundVideoContainer.getWidth() * roundVideoContainer.getScaleX());
         int containerBottom = containerTop + Math.round(roundVideoContainer.getHeight() * roundVideoContainer.getScaleY());
-        PotokDebugLog.d("TARGETPOST", "FEED applyRoundVideoScale SETTLED[" + phase + "] msgId=" + roundVideoMessageObject.getId()
-            + " small=" + small + " target=" + target
-            + " realScaleX=" + roundVideoContainer.getScaleX() + " realScaleY=" + roundVideoContainer.getScaleY()
-            + " lpW=" + roundVideoContainer.getLayoutParams().width + " lpH=" + roundVideoContainer.getLayoutParams().height
-            + " containerW=" + roundVideoContainer.getWidth() + " containerH=" + roundVideoContainer.getHeight()
-            + " roundVideoOpened=" + roundVideoOpened
-            + " containerVisualBounds=[" + containerLeft + "," + containerTop + "," + containerRight + "," + containerBottom + "]"
-            + " cellW=" + getWidth() + " cellH=" + getHeight()
-            + " OVERFLOWS_CELL=" + (containerRight > getWidth() || containerBottom > getHeight() || containerLeft < 0 || containerTop < 0));
     }
 
     /**
@@ -2332,11 +2275,7 @@ public class PotokFeedPostCell extends LinearLayout {
         // ⚠️ TARGETPOST — безусловно, каждый вызов открытия/закрытия визуала
         // конкретно этого поста, ДО применения scale (чтобы видеть исходное
         // состояние контейнера перед изменением).
-        if (roundVideoMessageObject != null && roundVideoMessageObject.getId() == PotokDebugLog.TARGET_MESSAGE_ID) {
-            PotokDebugLog.d("TARGETPOST", "FEED setRoundVideoOpenVisual msgId=" + roundVideoMessageObject.getId()
-                + " opened=" + opened + " animated=" + animated
-                + " containerW(before)=" + roundVideoContainer.getWidth() + " containerH(before)=" + roundVideoContainer.getHeight()
-                + " scaleX(before)=" + roundVideoContainer.getScaleX() + " scaleY(before)=" + roundVideoContainer.getScaleY());
+        if (roundVideoMessageObject != null && roundVideoMessageObject.getId() == Long.MIN_VALUE) {
         }
         roundVideoOpened = opened;
         applyRoundVideoScale(!opened, animated);
@@ -2654,8 +2593,6 @@ public class PotokFeedPostCell extends LinearLayout {
 
     private void openMediaViewer(MessageObject mo, int index, ArrayList<MessageObject> all) {
         if (mo == null || parentActivity == null) return;
-        PotokDebugLog.d("GHOST", "openMediaViewer post=" + mo.getId()
-            + " isVideo=" + (mo.isVideo() || mo.isGif()) + " isGif=" + mo.isGif() + " groupSize=" + (all != null ? all.size() : 1));
         PhotoViewer.getInstance().setParentActivity(parentActivity);
         long dialogId = mo.getDialogId();
         // Раньше здесь стоял EmptyPhotoViewerProvider — он намеренно НЕ даёт PhotoViewer
@@ -3453,13 +3390,7 @@ public class PotokFeedPostCell extends LinearLayout {
                     }
                 }
             }
-            PotokDebugLog.log("VIDEOPLAY", "warmAutoplayCacheFromRealFile document.id=" + document.id
-                + " " + (linked ? "hardlink" : "copy") + " -> " + expected.getAbsolutePath()
-                + " (" + (expected.exists() ? expected.length() : -1) + " байт, реальный файл "
-                + realFile.length() + " байт)");
         } catch (Exception e) {
-            PotokDebugLog.log("VIDEOPLAY", "warmAutoplayCacheFromRealFile ОШИБКА document.id="
-                + document.id + ": " + e);
         }
     }
 
@@ -3644,9 +3575,6 @@ public class PotokFeedPostCell extends LinearLayout {
             // ДИАГНОСТИКА: раньше здесь логировались только hasBitmap/isAnimation
             // (куцый формат) — теперь полный mediaDiagSnapshot, потому что именно
             // это место — главный подозреваемый (скролл карусели туда-обратно).
-            PotokDebugLog.d("VIDEOPLAY", "carousel ATTACH holder=" + System.identityHashCode(holder)
-                + " lastAutoplayDocumentId=" + holder.lastAutoplayDocumentId
-                + " " + mediaDiagSnapshot(holder.img));
             // ФИКС "видео зависает/не воспроизводится после скролла туда-обратно"
             // (уже существовал ДО этой сессии, не трогаю поведение — только лог
             // выше добавлен):
@@ -3661,9 +3589,6 @@ public class PotokFeedPostCell extends LinearLayout {
             // может вообще не случиться. Если видим именно такое рассогласование —
             // сбрасываем guard и форсируем настоящий re-bind этой позиции.
             if (holder.lastAutoplayDocumentId != 0 && holder.img.getImageReceiver().getAnimation() == null) {
-                PotokDebugLog.d("VIDEOPLAY", "carousel ATTACH holder=" + System.identityHashCode(holder)
-                    + " ОБНАРУЖЕНО РАССОГЛАСОВАНИЕ: lastAutoplayDocumentId != 0, но getAnimation()==null"
-                    + " -> сбрасываю guard и форсирую safeNotifyItemChanged (существующий фикс, не новый)");
                 holder.lastAutoplayDocumentId = 0;
                 int pos = holder.getAdapterPosition();
                 if (pos != RecyclerView.NO_POSITION) {
@@ -3675,9 +3600,6 @@ public class PotokFeedPostCell extends LinearLayout {
         @Override
         public void onViewDetachedFromWindow(MediaHolder holder) {
             super.onViewDetachedFromWindow(holder);
-            PotokDebugLog.d("VIDEOPLAY", "carousel DETACH holder=" + System.identityHashCode(holder)
-                + " lastAutoplayDocumentId=" + holder.lastAutoplayDocumentId
-                + " " + mediaDiagSnapshot(holder.img));
         }
 
         // ФИКС КРАША "IllegalStateException: Cannot call this method while
@@ -3707,9 +3629,6 @@ public class PotokFeedPostCell extends LinearLayout {
             try {
                 notifyItemChanged(position);
             } catch (IllegalStateException e) {
-                PotokDebugLog.d("CRASH", "safeNotifyItemChanged(" + position
-                    + ") подавил IllegalStateException (RecyclerView всё ещё в layout/scroll"
-                    + " несмотря на проверку isComputingLayout()): " + e);
             }
         }
 
@@ -3732,8 +3651,6 @@ public class PotokFeedPostCell extends LinearLayout {
                 Long last = lastBindStackLogTime.get(mo.getId());
                 if (last == null || now - last > 1000) {
                     lastBindStackLogTime.put(mo.getId(), now);
-                    PotokDebugLog.d("GHOST", "onBindViewHolder CALLED post=" + mo.getId() + " pos=" + position + " stack="
-                        + android.util.Log.getStackTraceString(new Throwable()).replace("\n", " <- "));
                 }
             }
 
@@ -3863,8 +3780,6 @@ public class PotokFeedPostCell extends LinearLayout {
                         }
                     } catch (Throwable e) {
                         // декодирование крошечного превью не должно ронять бинд ячейки
-                        PotokDebugLog.d("VIDEO_THUMB", "post=" + mo.getId()
-                            + " sharpStrippedThumb decode failed: " + e);
                     }
                 }
 
@@ -3934,9 +3849,6 @@ public class PotokFeedPostCell extends LinearLayout {
                 // вместо 0 — как только метаданные подтянутся (следующий bind/notifyItemChanged),
                 // пересчитается корректно.
                 if (pw <= 0 || ph <= 0) {
-                    PotokDebugLog.d("CRASH", "post=" + mo.getId()
-                        + " video zero-size guard fired: attrW/H отсутствуют или равны 0,"
-                        + " подставлен safe-плейсхолдер вместо currentPhotoFilter=\"0_0\"");
                     pw = AndroidUtilities.getPhotoSize();
                     ph = AndroidUtilities.getPhotoSize();
                 }
@@ -4020,12 +3932,6 @@ public class PotokFeedPostCell extends LinearLayout {
                 boolean isTrackedChannelDbg = currentChannel != null
                     && (currentChannel.id == 1391358048L || currentChannel.id == 1365921811L);
                 if (isTrackedChannelDbg) {
-                    PotokDebugLog.d("BLUR", "channel=[" + channelTitleDbg + "] post=" + mo.getId()
-                        + " strippedThumb=" + (strippedThumb != null)
-                        + " photoObjThumb=" + (currentPhotoObjectThumb != null
-                            ? (currentPhotoObjectThumb.w + "x" + currentPhotoObjectThumb.h) : "null")
-                        + " filterThumb=" + currentPhotoFilterThumb
-                        + " isVideo=" + isVideo);
                 }
                 // ГЛАВНОЕ ИЗМЕНЕНИЕ: видео больше НЕ подгружается/не стримится само по
                 // себе при показе поста. canDecodeFromVideo (декодирование реального
@@ -4113,21 +4019,6 @@ public class PotokFeedPostCell extends LinearLayout {
                 // появиться, если тестовое видео было из любого другого канала — а
                 // это и объясняет, почему лога не было ни разу за 8-9 попыток. Теперь
                 // логируем для ЛЮБОГО видео/гиф без привязки к каналу.
-                PotokDebugLog.d("BLUR", "VIDEO/GIF post=" + mo.getId()
-                    + " channel=[" + channelTitleDbg + "]"
-                    + " canDecodeFromVideo=" + canDecodeFromVideo
-                    + " fileExists=" + fileExists
-                    + " videoAutoload=" + videoAutoload
-                    + " canStreamVideo=" + mo.canStreamVideo()
-                    + " currentPhotoObject=" + (currentPhotoObject != null
-                        ? (currentPhotoObject.w + "x" + currentPhotoObject.h) : "null")
-                    + " currentPhotoObjectThumb=" + (currentPhotoObjectThumb != null
-                        ? (currentPhotoObjectThumb.w + "x" + currentPhotoObjectThumb.h) : "null")
-                    + " strippedThumb=" + (strippedThumb != null)
-                    + " branch=" + (canDecodeFromVideo ? "DECODE_VIDEO"
-                        : (!videoAutoload && !fileExists) ? "THUMB_ONLY_NO_AUTOLOAD"
-                        : (currentPhotoObjectThumb != null || strippedThumb != null) ? "THUMB_PLUS_FULL"
-                        : "FULL_ONLY"));
                 // ДИАГНОСТИКА (не фикс): что РЕАЛЬНО оказалось на экране через
                 // 800мс и 2500мс после bind — независимо от того, какая ветка
                 // сработала выше. Решает вопрос "это правда блюр из-за маленького
@@ -4140,19 +4031,15 @@ public class PotokFeedPostCell extends LinearLayout {
                         BackupImageView i = imgRef.get();
                         if (i == null) return;
                         if (holder.bindGeneration != myBindGeneration) {
-                            PotokDebugLog.d("BLUR", "post=" + diagPostId + " +800ms STALE (holder уже переиспользован под другой пост, снэпшот пропущен)");
                             return;
                         }
-                        PotokDebugLog.d("BLUR", "post=" + diagPostId + " +800ms " + mediaDiagSnapshot(i));
                     }, 800);
                     img.postDelayed(() -> {
                         BackupImageView i = imgRef.get();
                         if (i == null) return;
                         if (holder.bindGeneration != myBindGeneration) {
-                            PotokDebugLog.d("BLUR", "post=" + diagPostId + " +2500ms STALE (holder уже переиспользован под другой пост, снэпшот пропущен)");
                             return;
                         }
-                        PotokDebugLog.d("BLUR", "post=" + diagPostId + " +2500ms " + mediaDiagSnapshot(i));
                     }, 2500);
                 }
                 // ФИКС "видео продолжает играть после удаления из кэша" (Блок E,
@@ -4175,16 +4062,9 @@ public class PotokFeedPostCell extends LinearLayout {
                 // никогда не полагаются — там всегда явный photoImage.stopAnimation().
                 // Делаем то же самое явно, до входа в ветки ниже.
                 if (!canDecodeFromVideo && holder.lastAutoplayDocumentId != 0) {
-                    PotokDebugLog.d("VIDEOPLAY", "post=" + mo.getId() + " pos=" + position
-                        + " ФИКС zombie-playback: canDecodeFromVideo стало false, но"
-                        + " lastAutoplayDocumentId=" + holder.lastAutoplayDocumentId
-                        + " (видео уже играло в этом holder'е) -> явный stopAnimation()."
-                        + " ДО: " + mediaDiagSnapshot(img));
                     img.getImageReceiver().setAllowStartAnimation(false);
                     img.getImageReceiver().stopAnimation();
                     holder.lastAutoplayDocumentId = 0;
-                    PotokDebugLog.d("VIDEOPLAY", "post=" + mo.getId() + " pos=" + position
-                        + " ПОСЛЕ явного stopAnimation(): " + mediaDiagSnapshot(img));
                 }
 
                 if (canDecodeFromVideo) {
@@ -4237,17 +4117,6 @@ public class PotokFeedPostCell extends LinearLayout {
                         // самом деле уже целиком на диске. Логируем оба числа прямо здесь, ДО
                         // setImage, чтобы точно увидеть, совпадают они или нет.
                         long realOnDiskLength = cacheFile != null ? cacheFile.length() : -1;
-                        PotokDebugLog.d("VIDEOPLAY", "post=" + mo.getId() + " pos=" + position
-                            + " ДИАГ_РАЗМЕР_ФАЙЛА document.id=" + document.id
-                            + " document.dc_id=" + document.dc_id
-                            + " document.size(ожидается декодером)=" + document.size
-                            + " realOnDiskLength(реально на диске)=" + realOnDiskLength
-                            + " SIZE_MISMATCH=" + (realOnDiskLength >= 0 && realOnDiskLength != document.size)
-                            + " documentIdentity=" + System.identityHashCode(document));
-                        PotokDebugLog.d("GHOST", "carousel bind+startAnimation post=" + mo.getId()
-                            + " pos=" + position + " holder=" + System.identityHashCode(holder)
-                            + " img=" + System.identityHashCode(img)
-                            + " coldStreamStart=" + coldStreamStart);
                         // ФИКС "двойного скачивания" видео (задержка старта 3-4с после
                         // докачки, гипотеза пользователя подтвердилась чтением кода):
                         // проверка "докачано ли видео" выше (fileExists, cacheFile) идёт
@@ -4289,17 +4158,11 @@ public class PotokFeedPostCell extends LinearLayout {
                                 BackupImageView i = imgRef2.get();
                                 if (i == null) return;
                                 if (holder.bindGeneration != myBindGeneration) {
-                                    PotokDebugLog.d("VIDEOPLAY", "post=" + diagPostId2 + " +" + d + "ms STALE (holder уже переиспользован под другой пост, снэпшот пропущен)");
                                     return;
                                 }
                                 long realElapsed = android.os.SystemClock.elapsedRealtime() - bindStartRealtime;
                                 boolean isLoadingNow = FileLoader.getInstance(mo.currentAccount).isLoadingFile(diagFileName);
                                 Float progressNow = org.telegram.messenger.ImageLoader.getInstance().getFileProgress(diagFileName);
-                                PotokDebugLog.d("VIDEOPLAY", "post=" + diagPostId2 + " +" + d + "ms(план)/" + realElapsed + "ms(факт) "
-                                    + "coldStreamStart=" + coldStreamStart
-                                    + " isLoadingFile=" + isLoadingNow
-                                    + " downloadProgress=" + (progressNow != null ? String.format(java.util.Locale.US, "%.0f%%", progressNow * 100) : "null")
-                                    + " " + mediaDiagSnapshot(i));
                             }, d);
                         }
                     } else {
@@ -4308,9 +4171,6 @@ public class PotokFeedPostCell extends LinearLayout {
                         // кадр (реальная анимация уже мертва, а мы думаем, что
                         // она играет, и поэтому ничего не делаем), мы бы этого
                         // никогда не увидели ни в одном логе. Теперь видно явно.
-                        PotokDebugLog.d("VIDEOPLAY", "post=" + mo.getId() + " pos=" + position
-                            + " GUARD_SKIP (тот же document.id=" + document.id
-                            + ", setImage/startAnimation НЕ вызывались) " + mediaDiagSnapshot(img));
                     }
                 } else if (!videoAutoload && !fileExists) {
                     // Автозагрузка выключена — только стрип-thumb/маленькая миниатюра,
@@ -4418,12 +4278,6 @@ public class PotokFeedPostCell extends LinearLayout {
                     // будет видно и станет отдельной подсказкой.
                     int liveAdapterPos = holder.getAdapterPosition();
                     boolean staleDownloadCallback = holder.bindGeneration != myBindGeneration;
-                    PotokDebugLog.d("VIDEOPLAY", "post=" + downloadDiagPostId + " docId=" + downloadDiagDocId
-                        + " ЗАВЕРШЕНА ДОКАЧКА callback, bindPosition=" + bindPosition
-                        + " liveAdapterPosition=" + liveAdapterPos
-                        + (staleDownloadCallback ? " STALE_CALLBACK (holder уже перебинден на другой пост/поколение, следующие данные могут относиться к ДРУГОМУ документу)" : "")
-                        + " lastAutoplayDocumentId(до safeNotifyItemChanged)=" + holder.lastAutoplayDocumentId
-                        + " " + mediaDiagSnapshot(holder.img));
                     safeNotifyItemChanged(bindPosition);
                     // Ещё один снэпшот через 1000мс ПОСЛЕ safeNotifyItemChanged — если
                     // rebind прошёл, тут должно быть видно новое состояние; если нет —
@@ -4434,12 +4288,8 @@ public class PotokFeedPostCell extends LinearLayout {
                         BackupImageView i = imgRef3.get();
                         if (i == null) return;
                         if (holder.bindGeneration != myBindGeneration) {
-                            PotokDebugLog.d("VIDEOPLAY", "post=" + downloadDiagPostId + " docId=" + downloadDiagDocId
-                                + " +1000ms STALE (holder уже переиспользован под другой пост, снэпшот пропущен)");
                             return;
                         }
-                        PotokDebugLog.d("VIDEOPLAY", "post=" + downloadDiagPostId + " docId=" + downloadDiagDocId
-                            + " +1000ms ПОСЛЕ докачки/rebind " + mediaDiagSnapshot(i));
                     }, 1000);
                 });
 
@@ -4482,11 +4332,6 @@ public class PotokFeedPostCell extends LinearLayout {
                         && (freshFileExists || (mo.canStreamVideo() && videoAutoload));
                     // ДИАГНОСТИКА (не фикс): раньше здесь лога не было вообще — не видно
                     // было, какое именно решение принято в момент тапа по спойлеру.
-                    PotokDebugLog.d("SPOILER_BLUR", "post=" + mo.getId()
-                        + " onRevealed freshCanDecode=" + freshCanDecode
-                        + " freshFileExists=" + freshFileExists
-                        + " canStreamVideo=" + mo.canStreamVideo()
-                        + " videoAutoload=" + videoAutoload);
                     if (freshCanDecode) {
                         img.getImageReceiver().setAllowDecodeSingleFrame(true);
                         img.getImageReceiver().setAllowStartAnimation(true);
@@ -4509,11 +4354,8 @@ public class PotokFeedPostCell extends LinearLayout {
                                     BackupImageView i = imgRef4.get();
                                     if (i == null) return;
                                     if (holder.bindGeneration != myBindGeneration) {
-                                        PotokDebugLog.d("VIDEOPLAY", "post=" + diagPostId4 + " ПОСЛЕ СНЯТИЯ СПОЙЛЕРА +" + d + "ms STALE (holder уже переиспользован под другой пост, снэпшот пропущен)");
                                         return;
                                     }
-                                    PotokDebugLog.d("VIDEOPLAY", "post=" + diagPostId4 + " ПОСЛЕ СНЯТИЯ СПОЙЛЕРА +" + d + "ms "
-                                        + mediaDiagSnapshot(i));
                                 }, d);
                             }
                         }
@@ -4640,16 +4482,6 @@ public class PotokFeedPostCell extends LinearLayout {
                                 .append(" bytes=").append(s.size).append("]");
                         }
                     }
-                    PotokDebugLog.d("BLUR", "channel=[" + channelTitleDbgPhoto + "] post=" + mo.getId()
-                        + " (photo-branch) thumbSize=" + (thumbSize != null ? (thumbSize.w + "x" + thumbSize.h + " bytes=" + thumbSize.size) : "NULL")
-                        + " photoSize=" + (photoSize != null ? (photoSize.w + "x" + photoSize.h + " bytes=" + photoSize.size) : "NULL")
-                        + " filterThumb=" + thumbFilter
-                        + " strippedThumb=" + (mo.strippedThumb != null
-                            ? ("yes intrinsicW=" + (mo.strippedThumb.getIntrinsicWidth()) ) : "no")
-                        + " sizesCount=" + (sizes != null ? sizes.size() : -1)
-                        + " allSizes=" + allSizesDbg
-                        + " photoAutoload=" + photoAutoload
-                        + " mediaExists=" + mo.mediaExists);
                 }
                 if (photoAutoload || mo.mediaExists) {
                     // Автозагрузка включена (или файл и так уже реально в кэше) —
@@ -5493,16 +5325,12 @@ public class PotokFeedPostCell extends LinearLayout {
                 } else {
                     cachedBlurredBitmap = null;
                     cachedBlurredSource = null;
-                    PotokDebugLog.d("SPOILER_BLUR", "post=" + boundMessage.getId()
-                        + " NO source bitmap available (strippedThumb null AND no TL_photoStrippedSize in photoThumbs) — блюр не будет нарисован");
                 }
             } catch (Throwable e) {
                 // Сильный блюр не должен ронять бинд ячейки — при любой ошибке просто
                 // остаёмся без кэшированного блюра, onDraw ниже это проверяет.
                 cachedBlurredBitmap = null;
                 cachedBlurredSource = null;
-                PotokDebugLog.d("SPOILER_BLUR", "post=" + boundMessage.getId()
-                    + " stackBlurBitmapMax failed: " + e);
             }
         }
 

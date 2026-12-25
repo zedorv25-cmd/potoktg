@@ -387,4 +387,25 @@
     <string name="PotokPollAnonymous">Анонимный опрос</string>
     <string name="PotokPollClosed">завершён</string>
     <string name="PotokPollMultiple">можно выбрать несколько</string>
+    <string name="PotokReply">Ответить</string>
+    <string name="PotokCopyFragment">Копировать фрагмент</string>
+    <string name="PotokProperties">Свойства сообщения</string>
+    <string name="PotokPropDate">Дата</string>
+    <string name="PotokPropEdited">Изменено</string>
+    <string name="PotokPropViews">Просмотры</string>
+    <string name="PotokPropForwards">Пересылки</string>
+    <string name="PotokPropComments">Комментарии</string>
+    <string name="PotokShowOriginal">Скрыть перевод</string>
+    <string name="PotokTranslation">Перевод</string>
+    <string name="PotokTranslateSettings">Перевод постов</string>
+    <string name="PotokTranslateTo">Переводить на</string>
+    <string name="PotokDownload">Скачать</string>
+    <string name="PotokTranslateReady">Скачан</string>
+    <string name="PotokTranslateDownloading">Загрузка…</string>
+    <string name="PotokTranslateDownloadTitle">Скачать язык?</string>
+    <string name="PotokTranslateDownloadText">Языковые пакеты: %1$s. Около %2$d МБ.</string>
+    <string name="PotokTranslateDeleteText">Удалить языковой пакет?</string>
+    <string name="PotokTranslateUnsupported">Этот язык пока не поддерживается</string>
+    <string name="PotokTranslateSameLanguage">Пост уже на этом языке</string>
+    <string name="PotokTranslateFailed">Не удалось перевести. Проверьте связь</string>
 </resources>

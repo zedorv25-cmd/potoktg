@@ -127,16 +127,6 @@
     <string name="PotokPropComments">Izohlar</string>
     <string name="PotokShowOriginal">Tarjimani yashirish</string>
     <string name="PotokTranslation">Tarjima</string>
-    <string name="PotokTranslateSettings">Postlar tarjimasi</string>
-    <string name="PotokTranslateTo">Qaysi tilga</string>
-    <string name="PotokDownload">Yuklab olish</string>
-    <string name="PotokTranslateReady">Yuklangan</string>
-    <string name="PotokTranslateDownloading">Yuklanmoqda…</string>
-    <string name="PotokTranslateDownloadTitle">Tilni yuklab olasizmi?</string>
-    <string name="PotokTranslateDownloadText">Til toʻplamlari: %1$s. Taxminan %2$d MB.</string>
-    <string name="PotokTranslateDeleteText">Til toʻplami oʻchirilsinmi?</string>
-    <string name="PotokTranslateUnsupported">Bu til hozircha qoʻllab-quvvatlanmaydi</string>
-    <string name="PotokTranslateSameLanguage">Post allaqachon shu tilda</string>
     <string name="PotokTranslateFailed">Tarjima qilib boʻlmadi. Aloqani tekshiring</string>
     <string name="PotokAiLimit">Kunlik AI tarjima limiti tugadi, oddiy tarjima ishlatiladi</string>
     <string name="PotokAiMark">AI</string>

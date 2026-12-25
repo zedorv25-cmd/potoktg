@@ -408,4 +408,6 @@
     <string name="PotokTranslateUnsupported">Этот язык пока не поддерживается</string>
     <string name="PotokTranslateSameLanguage">Пост уже на этом языке</string>
     <string name="PotokTranslateFailed">Не удалось перевести. Проверьте связь</string>
+    <string name="PotokAiLimit">Дневной лимит ИИ-перевода закончился, перевожу обычным</string>
+    <string name="PotokAiMark">ИИ</string>
 </resources>

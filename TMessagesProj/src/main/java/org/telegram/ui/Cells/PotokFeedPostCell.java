@@ -3347,10 +3347,10 @@ public class PotokFeedPostCell extends LinearLayout {
             bindTranslation();
             return;
         }
-        org.telegram.ui.PotokTranslator.translate(parentActivity, source.toString(), (text, from, to) -> {
-            String header = LocaleController.getString(org.telegram.messenger.R.string.PotokTranslation) + " · "
-                + org.telegram.ui.PotokTranslator.name(from) + " → " + org.telegram.ui.PotokTranslator.name(to);
-            android.text.SpannableString result = new android.text.SpannableString(header + "\n" + text);
+        org.telegram.ui.PotokMessageTools.translate(currentMessage.currentAccount, source.toString(), (translated, ai) -> {
+            if (translated == null) return;
+            String header = LocaleController.getString(org.telegram.messenger.R.string.PotokTranslation) + (ai ? " · " + LocaleController.getString(org.telegram.messenger.R.string.PotokAiMark) : "");
+            android.text.SpannableString result = new android.text.SpannableString(header + "\n" + translated.text);
             result.setSpan(new android.text.style.RelativeSizeSpan(0.8f), 0, header.length(), 0);
             result.setSpan(new android.text.style.ForegroundColorSpan(Theme.getColor(Theme.key_chat_messageLinkIn)), 0, header.length(), 0);
             translations.put(key, result);

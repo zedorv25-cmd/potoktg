@@ -424,7 +424,6 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final android.graphics.Path rawPath = androidx.core.graphics.PathParser.createPathFromPathData(pathData);
         final android.graphics.RectF pathBoundsRect = new android.graphics.RectF();
         rawPath.computeBounds(pathBoundsRect, true);
-        android.util.Log.d("POTOK_ICON", "buildVectorIcon: created path for iconRes=" + iconRes + " pathBounds=" + pathBoundsRect);
         return new android.graphics.drawable.Drawable() {
             private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             { paint.setStyle(android.graphics.Paint.Style.FILL); paint.setColor(0xFFFFFFFF); }
@@ -432,7 +431,6 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             @Override
             protected void onBoundsChange(android.graphics.Rect bounds) {
                 super.onBoundsChange(bounds);
-                android.util.Log.d("POTOK_ICON", "onBoundsChange: bounds=" + bounds + " width=" + bounds.width() + " height=" + bounds.height());
                 invalidateSelf();
             }
 
@@ -440,15 +438,12 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             public void draw(android.graphics.Canvas canvas) {
                 final android.graphics.Rect bounds = getBounds();
                 final int size = Math.min(bounds.width(), bounds.height());
-                android.util.Log.d("POTOK_ICON", "draw() called: bounds=" + bounds + " size=" + size + " paintColor=" + Integer.toHexString(paint.getColor()) + " paintAlpha=" + paint.getAlpha());
                 if (size <= 0) {
-                    android.util.Log.d("POTOK_ICON", "draw() ABORTED: size<=0");
                     return;
                 }
                 final float pathW = pathBoundsRect.width();
                 final float pathH = pathBoundsRect.height();
                 if (pathW <= 0 || pathH <= 0) {
-                    android.util.Log.d("POTOK_ICON", "draw() ABORTED: invalid pathBounds " + pathBoundsRect);
                     return;
                 }
                 final float scale = size / Math.max(pathW, pathH);
@@ -461,7 +456,6 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 canvas.translate(-pathBoundsRect.left, -pathBoundsRect.top);
                 canvas.drawPath(rawPath, paint);
                 canvas.restore();
-                android.util.Log.d("POTOK_ICON", "draw() FINISHED: scale=" + scale + " dx=" + dx + " dy=" + dy + " compensateX=" + (-pathBoundsRect.left) + " compensateY=" + (-pathBoundsRect.top));
             }
 
             @Override
@@ -490,11 +484,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
         tab.staticIconView = new androidx.appcompat.widget.AppCompatImageView(context);
         android.graphics.drawable.Drawable iconDrawable = androidx.core.content.ContextCompat.getDrawable(context, iconRes);
-        android.util.Log.d("POTOK_ICON", "createStaticTab: iconRes=" + iconRes + " iconDrawable=" + iconDrawable + " isNull=" + (iconDrawable == null));
         tab.staticIconView.setImageDrawable(iconDrawable);
         tab.staticIconView.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
         tab.addView(tab.staticIconView, LayoutHelper.createFrame(24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 8, 0, 0));
-        android.util.Log.d("POTOK_ICON", "createStaticTab: addView done, staticIconView.getDrawable()=" + tab.staticIconView.getDrawable());
 
         tab.colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
         tab.colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);

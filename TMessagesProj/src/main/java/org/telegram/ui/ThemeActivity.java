@@ -161,6 +161,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
     private int nextMediaTapRow;
     private int sendByEnterRow;
     private int potokCameraChoiceRow;
+    private int potokTranslateRow;
     private int saveToGalleryOption1Row;
     private int saveToGalleryOption2Row;
     private int saveToGallerySectionRow;
@@ -592,6 +593,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
         nextMediaTapRow = -1;
         sendByEnterRow = -1;
         potokCameraChoiceRow = -1;
+        potokTranslateRow = -1;
         saveToGalleryOption1Row = -1;
         saveToGalleryOption2Row = -1;
         saveToGallerySectionRow = -1;
@@ -707,6 +709,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             }
             sendByEnterRow = rowCount++;
             potokCameraChoiceRow = rowCount++;
+            potokTranslateRow = rowCount++;
             distanceRow = rowCount++;
             otherSectionRow = rowCount++;
         } else {
@@ -1124,6 +1127,8 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(!send);
                 }
+            } else if (position == potokTranslateRow) {
+                presentFragment(new PotokTranslateSettings());
             } else if (position == potokCameraChoiceRow) {
                 boolean potokCameraAsk = !PotokCameraChoice.isAskEnabled();
                 PotokCameraChoice.setAskEnabled(potokCameraAsk);
@@ -2475,7 +2480,9 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             switch (holder.getItemViewType()) {
                 case TYPE_TEXT_SETTING: {
                     TextSettingsCell cell = (TextSettingsCell) holder.itemView;
-                    if (position == nightThemeRow) {
+                    if (position == potokTranslateRow) {
+                        cell.setText(getString(R.string.PotokTranslateSettings), false);
+                    } else if (position == nightThemeRow) {
                         if (Theme.selectedAutoNightType == Theme.AUTO_NIGHT_TYPE_NONE || Theme.getCurrentNightTheme() == null) {
                             cell.setTextAndValue(getString(R.string.AutoNightTheme), getString(R.string.AutoNightThemeOff), false);
                         } else {
@@ -2761,6 +2768,8 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                     position == directShareRow || position == chatBlurRow || position == pauseOnMediaRow || position == nextMediaTapRow || position == sensitiveContentRow ||
                     position == potokCameraChoiceRow) {
                 return TYPE_TEXT_CHECK;
+            } else if (position == potokTranslateRow) {
+                return TYPE_TEXT_SETTING;
             } else if (position == textSizeRow) {
                 return TYPE_TEXT_SIZE;
             } else if (position == chatListRow) {

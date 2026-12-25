@@ -78,7 +78,6 @@ import org.telegram.ui.Components.BackButtonMenu;
 import org.telegram.ui.EmptyBaseFragment;
 import org.telegram.ui.GradientHeaderActivity;
 import org.telegram.ui.MainTabsActivity;
-import org.telegram.ui.PotokDebugLog;
 import org.telegram.ui.bots.BotWebViewSheet;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.ChatAttachAlert;

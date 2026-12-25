@@ -13,7 +13,6 @@ import android.opengl.GLES31;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
-import org.telegram.ui.PotokDebugLog;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;

@@ -1574,6 +1574,10 @@ public class ChatActivity extends BaseFragment implements
     private final static int call = 32;
     private final static int video_call = 33;
     private final static int potok_chat_lock = 891;
+    private final static int POTOK_COPY_FRAGMENT = 901;
+    private final static int POTOK_FORWARD_NO_QUOTE = 902;
+    private final static int POTOK_SAVE_FAVORITE = 903;
+    private final static int POTOK_PROPERTIES = 904;
 
     private final static int attach_photo = 0;
     private final static int attach_gallery = 1;
@@ -30349,6 +30353,7 @@ public class ChatActivity extends BaseFragment implements
                 selectedObject = message;
                 selectedObjectGroup = groupedMessages;
                 fillMessageMenu(primaryMessage, icons, items, options);
+                potokAddMenuItems(noforwardsOrPaidMedia, icons, items, options);
             }
 
             if (selectedObject != null && selectedObject.isHiddenSensitive() && !selectedObject.isMediaSpoilersRevealed) {
@@ -31233,7 +31238,7 @@ public class ChatActivity extends BaseFragment implements
                         processSelectedOption(options.get(i));
                     });
                     if (option == OPTION_TRANSLATE) {
-                        final boolean translateEnabled = getMessagesController().getTranslateController().isContextTranslateEnabled();
+                        final boolean translateEnabled = true;
                         String toLangDefault = LocaleController.getInstance().getCurrentLocale().getLanguage();
                         String toLang = TranslateAlert2.getToLanguage();
                         int[] messageIdToTranslate = new int[] { message.getId() };
@@ -32636,12 +32641,71 @@ public class ChatActivity extends BaseFragment implements
         MediaController.saveFile(path, getParentActivity(), messageObject.isVideo() ? 1 : 0, null, null);
     }
 
+    private void potokAddMenuItems(boolean noforwards, ArrayList<Integer> icons, ArrayList<CharSequence> items, ArrayList<Integer> options) {
+        if (selectedObject == null || chatMode != 0 || currentEncryptedChat != null || selectedObject.getId() <= 0
+                || selectedObject.contentType != 0 || selectedObject.isSponsored()) {
+            return;
+        }
+        if (!noforwards && !TextUtils.isEmpty(selectedObject.getMessageTextToTranslate(selectedObjectGroup, null))) {
+            items.add(LocaleController.getString(R.string.PotokCopyFragment));
+            options.add(POTOK_COPY_FRAGMENT);
+            icons.add(R.drawable.msg_copy);
+        }
+        if (!noforwards && options.contains(OPTION_FORWARD)) {
+            items.add(LocaleController.getString(R.string.PotokForwardNoAuthor));
+            options.add(POTOK_FORWARD_NO_QUOTE);
+            icons.add(R.drawable.msg_forward_replace);
+            if (dialog_id != getUserConfig().getClientUserId()) {
+                items.add(LocaleController.getString(R.string.AddToFavorites));
+                options.add(POTOK_SAVE_FAVORITE);
+                icons.add(R.drawable.msg_saved);
+            }
+        }
+        items.add(LocaleController.getString(R.string.PotokProperties));
+        options.add(POTOK_PROPERTIES);
+        icons.add(R.drawable.msg_info);
+    }
+
+    private ArrayList<MessageObject> potokSelectedMessages() {
+        return selectedObjectGroup != null ? new ArrayList<>(selectedObjectGroup.messages) : new ArrayList<>(java.util.Collections.singletonList(selectedObject));
+    }
+
     private void processSelectedOption(int option) {
         if (selectedObject == null || getParentActivity() == null) {
             return;
         }
         boolean preserveDim = false;
         switch (option) {
+            case POTOK_COPY_FRAGMENT: {
+                PotokMessageTools.showCopyFragment(getParentActivity(), selectedObject.getMessageTextToTranslate(selectedObjectGroup, null));
+                break;
+            }
+            case POTOK_FORWARD_NO_QUOTE: {
+                final ArrayList<MessageObject> messages = potokSelectedMessages();
+                Bundle args = new Bundle();
+                args.putBoolean("onlySelect", true);
+                args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
+                args.putInt("messagesCount", messages.size());
+                args.putBoolean("canSelectTopics", true);
+                DialogsActivity fragment = new DialogsActivity(args);
+                fragment.setDelegate((picker, dids, text, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
+                    if (dids == null || dids.isEmpty()) return false;
+                    getSendMessagesHelper().sendMessage(messages, dids.get(0).dialogId, true, false, true, 0, 0);
+                    picker.finishFragment();
+                    return true;
+                });
+                presentFragment(fragment);
+                break;
+            }
+            case POTOK_SAVE_FAVORITE: {
+                getSendMessagesHelper().sendMessage(potokSelectedMessages(), getUserConfig().getClientUserId(), false, false, true, 0, 0);
+                android.widget.Toast.makeText(getParentActivity(), LocaleController.getString(R.string.FwdMessageToSavedMessages), android.widget.Toast.LENGTH_SHORT).show();
+                break;
+            }
+            case POTOK_PROPERTIES: {
+                PotokMessageTools.showProperties(getParentActivity(), selectedObject);
+                break;
+            }
             case OPTION_RETRY: {
                 final MessageObject object = selectedObject;
                 final MessageObject.GroupedMessages group = selectedObjectGroup;

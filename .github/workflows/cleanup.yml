@@ -1,0 +1,27 @@
+name: Cleanup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove unused files
+        run: |
+          set -e
+          U=TMessagesProj/src/main/java/org/telegram/ui
+          rm -f $U/PotokTranslator.java $U/PotokTranslateSettings.java $U/PotokDebugLog.java
+          rm -f TMessagesProj/src/main/assets/fonts/Dimkin-Bold.ttf TMessagesProj/src/main/assets/fonts/Dimkin-OFL.txt
+          find TMessagesProj/src/main/res -type f \( -name 'icon_[2-6]_*' -o -name 'icon_foreground_sa*' \) -delete
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Cleanup unused files"
+          git push

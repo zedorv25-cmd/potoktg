@@ -100,7 +100,6 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Adapters.FiltersView;
 import org.telegram.ui.CastSync;
-import org.telegram.ui.PotokDebugLog;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.EmbedBottomSheet;
 import org.telegram.ui.Components.PermissionRequest;
@@ -2616,9 +2615,6 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         // логируем сам факт вызова и точную причину, если seek отклоняется на входе.
         if (messageObject != null && messageObject.isRoundVideo()) {
             boolean same = playingMessageObject != null && isSamePlayingMessage(messageObject);
-            PotokDebugLog.d("ROUNDVID_SEEK_CHAT", "seekToProgress called progress=" + progress
-                + " audioPlayerNull=" + (audioPlayer == null) + " videoPlayerNull=" + (videoPlayer == null)
-                + " playingMessageObjectNull=" + (playingMessageObject == null) + " isSamePlayingMessage=" + same);
         }
         if (audioPlayer == null && videoPlayer == null || messageObject == null || playingMessageObject == null || !isSamePlayingMessage(messageObject)) {
             return false;
@@ -2647,16 +2643,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 long durationForLog = videoPlayer.getDuration();
                 long seekPosForLog = (long) (durationForLog * progress);
                 if (messageObject.isRoundVideo()) {
-                    PotokDebugLog.d("ROUNDVID_SEEK_CHAT", "video seekTo about to call duration=" + durationForLog
-                        + " isTimeUnset=" + (durationForLog == C.TIME_UNSET) + " progress=" + progress
-                        + " computedSeekPositionMs=" + seekPosForLog);
                 }
                 videoPlayer.seekTo(seekPosForLog);
                 if (!ignorePlayerUpdate) {
                     CastSync.seekTo(seekPosForLog);
                 }
                 if (messageObject.isRoundVideo()) {
-                    PotokDebugLog.d("ROUNDVID_SEEK_CHAT", "video seekTo call RETURNED (не значит завершился — ExoPlayer асинхронный)");
                 }
             }
         } catch (Exception e) {
@@ -2671,9 +2663,6 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         final MessageObject playingMessageObject = this.playingMessageObject;
         if (messageObject != null && messageObject.isRoundVideo()) {
             boolean same = playingMessageObject != null && isSamePlayingMessage(messageObject);
-            PotokDebugLog.d("ROUNDVID_SEEK_CHAT", "seekToProgressMs called progressMs=" + progressMs
-                + " audioPlayerNull=" + (audioPlayer == null) + " videoPlayerNull=" + (videoPlayer == null)
-                + " playingMessageObjectNull=" + (playingMessageObject == null) + " isSamePlayingMessage=" + same);
         }
         if (audioPlayer == null && videoPlayer == null || messageObject == null || playingMessageObject == null || !isSamePlayingMessage(messageObject)) {
             return false;
@@ -2693,8 +2682,6 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             } else if (videoPlayer != null) {
                 duration = videoPlayer.getDuration();
                 if (messageObject.isRoundVideo()) {
-                    PotokDebugLog.d("ROUNDVID_SEEK_CHAT", "video seekToProgressMs about to call duration=" + duration
-                        + " isTimeUnset=" + (duration == C.TIME_UNSET) + " progressMs=" + progressMs);
                 }
                 videoPlayer.seekTo(progressMs);
                 if (!ignorePlayerUpdate) {
@@ -3366,19 +3353,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 case ExoPlayer.STATE_ENDED: stateName = "ENDED"; break;
                 default: stateName = "UNKNOWN(" + playbackState + ")";
             }
-            PotokDebugLog.d("ROUNDVID_PLAY", "updateVideoState msgId=" + messageObject.getId()
-                + " dialogId=" + messageObject.getDialogId()
-                + " state=" + stateName + " playWhenReady=" + playWhenReady
-                + " isPlaying=" + videoPlayer.isPlaying() + " destroyAtEnd=" + destroyAtEnd
-                + " playerWasReady(before)=" + playerWasReady);
             // ⚠️ TARGETPOST — безусловно, для целевого поста, работает одинаково
             // и в ленте, и на канале (общий физический плеер).
-            if (messageObject.getId() == PotokDebugLog.TARGET_MESSAGE_ID) {
-                PotokDebugLog.d("TARGETPOST", "PLAYER updateVideoState msgId=" + messageObject.getId()
-                    + " dialogId=" + messageObject.getDialogId()
-                    + " state=" + stateName + " playWhenReady=" + playWhenReady
-                    + " isPlaying=" + videoPlayer.isPlaying() + " destroyAtEnd=" + destroyAtEnd
-                    + " playerWasReady(before)=" + playerWasReady);
+            if (messageObject.getId() == Long.MIN_VALUE) {
             }
         }
         if (playbackState != ExoPlayer.STATE_ENDED && playbackState != ExoPlayer.STATE_IDLE) {
@@ -3806,17 +3783,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     // круглого видео — раньше уходила только в FileLog (не видна
                     // в диагностическом буфере). Работает и для ленты, и для чата/канала.
                     if (playingMessageObject != null && playingMessageObject.isRoundVideo()) {
-                        PotokDebugLog.d("ROUNDVID_PLAY", "onError msgId=" + playingMessageObject.getId()
-                            + " dialogId=" + playingMessageObject.getDialogId()
-                            + " exceptionClass=" + e.getClass().getSimpleName()
-                            + " message=" + e.getMessage()
-                            + " cause=" + (e.getCause() == null ? "null" : e.getCause().toString()));
-                        if (playingMessageObject.getId() == PotokDebugLog.TARGET_MESSAGE_ID) {
-                            PotokDebugLog.d("TARGETPOST", "PLAYER onError msgId=" + playingMessageObject.getId()
-                                + " dialogId=" + playingMessageObject.getDialogId()
-                                + " exceptionClass=" + e.getClass().getSimpleName()
-                                + " message=" + e.getMessage()
-                                + " cause=" + (e.getCause() == null ? "null" : e.getCause().toString()));
+                        if (playingMessageObject.getId() == Long.MIN_VALUE) {
                         }
                     }
                     FileLog.e(e);
@@ -3830,9 +3797,6 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     // Этот блок — путь playMessage(), общий и для ленты, и для чатов
                     // (MediaController — синглтон, один физический плеер на приложение).
                     if (playingMessageObject != null && playingMessageObject.isRoundVideo()) {
-                        PotokDebugLog.d("ROUNDVID_CROP", "playMessage decoder raw width=" + width
-                            + " height=" + height + " unappliedRotationDegrees=" + unappliedRotationDegrees
-                            + " pixelWidthHeightRatio=" + pixelWidthHeightRatio);
                     }
                     currentAspectRatioFrameLayoutRotation = unappliedRotationDegrees;
                     if (unappliedRotationDegrees == 90 || unappliedRotationDegrees == 270) {
@@ -3843,11 +3807,6 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     currentAspectRatioFrameLayoutRatio = height == 0 ? 1 : (width * pixelWidthHeightRatio) / height;
 
                     if (playingMessageObject != null && playingMessageObject.isRoundVideo()) {
-                        PotokDebugLog.d("ROUNDVID_CROP", "playMessage computed ratio=" + currentAspectRatioFrameLayoutRatio
-                            + " rotationApplied=" + currentAspectRatioFrameLayoutRotation
-                            + " swappedWH=" + width + "x" + height
-                            + " aspectRatioFrameLayout=" + (currentAspectRatioFrameLayout == null ? "null" : "@" + System.identityHashCode(currentAspectRatioFrameLayout))
-                            + " textureViewContainer=" + (currentTextureViewContainer == null ? "null" : "@" + System.identityHashCode(currentTextureViewContainer)));
                     }
 
                     if (currentAspectRatioFrameLayout != null) {
@@ -3862,13 +3821,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     // кадры видны СРАЗУ на этом моменте, а не позже — проблема
                     // в первом кадре/инициализации, а не в дальнейшем воспроизведении.
                     if (playingMessageObject != null && playingMessageObject.isRoundVideo()) {
-                        PotokDebugLog.d("ROUNDVID_PLAY", "onRenderedFirstFrame msgId=" + playingMessageObject.getId()
-                            + " dialogId=" + playingMessageObject.getDialogId()
-                            + " wasDrawingReadyBefore=" + isDrawingWasReady);
-                        if (playingMessageObject.getId() == PotokDebugLog.TARGET_MESSAGE_ID) {
-                            PotokDebugLog.d("TARGETPOST", "PLAYER onRenderedFirstFrame msgId=" + playingMessageObject.getId()
-                                + " dialogId=" + playingMessageObject.getDialogId()
-                                + " wasDrawingReadyBefore=" + isDrawingWasReady);
+                        if (playingMessageObject.getId() == Long.MIN_VALUE) {
                         }
                     }
                     if (currentAspectRatioFrameLayout != null && !currentAspectRatioFrameLayout.isDrawingReady()) {
@@ -3892,15 +3845,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     // что и есть кандидат на "ошибки воспроизведения". pipSwitchingState
                     // показывает, куда система пытается перекинуть surface дальше.
                     if (playingMessageObject != null && playingMessageObject.isRoundVideo()) {
-                        PotokDebugLog.d("ROUNDVID_PLAY", "onSurfaceDestroyed msgId=" + playingMessageObject.getId()
-                            + " dialogId=" + playingMessageObject.getDialogId()
-                            + " pipSwitchingState=" + pipSwitchingState
-                            + " videoPlayerIsPlaying=" + (videoPlayer != null && videoPlayer.isPlaying()));
-                        if (playingMessageObject.getId() == PotokDebugLog.TARGET_MESSAGE_ID) {
-                            PotokDebugLog.d("TARGETPOST", "PLAYER onSurfaceDestroyed msgId=" + playingMessageObject.getId()
-                                + " dialogId=" + playingMessageObject.getDialogId()
-                                + " pipSwitchingState=" + pipSwitchingState
-                                + " videoPlayerIsPlaying=" + (videoPlayer != null && videoPlayer.isPlaying()));
+                        if (playingMessageObject.getId() == Long.MIN_VALUE) {
                         }
                         // ⚠️ BLACKPAUSE (пост 974) — теория (из прошлой сессии, ещё не
                         // подтверждена данными): pipSwitchingState==1 тут отдаёт surface
@@ -3909,13 +3854,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                         // реальный уход в PiP), видео дальше рендерится в невидимый/чужой
                         // pipRoundVideoView — в ячейке остаётся чёрный круг. Логируем БЕЗ
                         // гейтов, какая именно ветка (2/1/photoViewer/none) сработала.
-                        if (playingMessageObject.getId() == PotokDebugLog.THEORY_BLACKPAUSE_MSGID) {
-                            PotokDebugLog.d("BLACKPAUSE", "onSurfaceDestroyed msgId=" + playingMessageObject.getId()
-                                + " pipSwitchingState=" + pipSwitchingState
-                                + " isPaused=" + isPaused
-                                + " pipRoundVideoView=" + (pipRoundVideoView == null ? "null" : "@" + System.identityHashCode(pipRoundVideoView))
-                                + " currentTextureView=" + (currentTextureView == null ? "null" : "@" + System.identityHashCode(currentTextureView))
-                                + " videoPlayerIsPlaying=" + (videoPlayer != null && videoPlayer.isPlaying()));
+                        if (playingMessageObject.getId() == Long.MIN_VALUE) {
                         }
                     }
                     if (videoPlayer == null) {
@@ -3934,8 +3873,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                             }
                             videoPlayer.setTextureView(currentTextureView);
                         }
-                        if (playingMessageObject != null && playingMessageObject.getId() == PotokDebugLog.THEORY_BLACKPAUSE_MSGID) {
-                            PotokDebugLog.d("BLACKPAUSE", "onSurfaceDestroyed BRANCH_TAKEN=pipSwitchingState2(->currentTextureView) msgId=" + playingMessageObject.getId());
+                        if (playingMessageObject != null && playingMessageObject.getId() == Long.MIN_VALUE) {
                         }
                         pipSwitchingState = 0;
                         return true;
@@ -3956,9 +3894,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                                 videoPlayer.setTextureView(pipRoundVideoView.getTextureView());
                             }
                         }
-                        if (playingMessageObject != null && playingMessageObject.getId() == PotokDebugLog.THEORY_BLACKPAUSE_MSGID) {
-                            PotokDebugLog.d("BLACKPAUSE", "onSurfaceDestroyed BRANCH_TAKEN=pipSwitchingState1(->pipRoundVideoView, НЕ currentTextureView) msgId=" + playingMessageObject.getId()
-                                + " — если это была обычная пауза, а не уход в PiP, вот тут и уходит surface из ячейки канала");
+                        if (playingMessageObject != null && playingMessageObject.getId() == Long.MIN_VALUE) {
                         }
                         pipSwitchingState = 0;
                         return true;
@@ -3980,18 +3916,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     if (playingMessageObject != null && playingMessageObject.isRoundVideo()) {
                         surfaceUpdateCounter++;
                         if (surfaceUpdateCounter % 30 == 0) {
-                            PotokDebugLog.d("ROUNDVID_PLAY", "onSurfaceTextureUpdated msgId=" + playingMessageObject.getId()
-                                + " frameCount=" + surfaceUpdateCounter);
                         }
                         // ⚠️ TARGETPOST — для целевого поста НЕ throttle-им (важнее поймать
                         // точный момент залипания/чёрного кадра, чем экономить буфер);
                         // здесь же логируем реальную позицию плеера — если seek залипает
                         // на 0, это будет видно по currentPosition, не меняющемуся между кадрами.
-                        if (playingMessageObject.getId() == PotokDebugLog.TARGET_MESSAGE_ID) {
-                            PotokDebugLog.d("TARGETPOST", "PLAYER onSurfaceTextureUpdated msgId=" + playingMessageObject.getId()
-                                + " frameCount=" + surfaceUpdateCounter
-                                + " currentPosition=" + (videoPlayer != null ? videoPlayer.getCurrentPosition() : -1)
-                                + " isPlaying=" + (videoPlayer != null && videoPlayer.isPlaying()));
+                        if (playingMessageObject.getId() == Long.MIN_VALUE) {
                         }
                     }
                 }
@@ -4511,11 +4441,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         // ⚠️ BLACKPAUSE (пост 974) — точка входа тапа "пауза". Пишем состояние
         // ДО videoPlayer.pause(), чтобы видеть, с чего всё началось перед
         // onSurfaceDestroyed/pipSwitchingState-веткой чуть ниже по стеку.
-        if (messageObject.getId() == PotokDebugLog.THEORY_BLACKPAUSE_MSGID) {
-            PotokDebugLog.d("BLACKPAUSE", "pauseMessage ENTRY msgId=" + messageObject.getId()
-                + " pipSwitchingState(before)=" + pipSwitchingState
-                + " isPaused(before)=" + isPaused
-                + " videoPlayerNotNull=" + (videoPlayer != null));
+        if (messageObject.getId() == Long.MIN_VALUE) {
         }
         stopProgressTimer();
         try {
@@ -4577,13 +4503,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         // в pipRoundVideoView. Если так — видео продолжает играть, но НЕ в ту
         // текстуру, что видна в ячейке канала, отсюда и "чёрный круг не уходит
         // даже после play". Логируем состояние ИМЕННО в момент тапа play.
-        if (messageObject.getId() == PotokDebugLog.THEORY_BLACKPAUSE_MSGID) {
-            PotokDebugLog.d("BLACKPAUSE", "resumeAudio(play tap) ENTRY msgId=" + messageObject.getId()
-                + " pipSwitchingState=" + pipSwitchingState
-                + " pipRoundVideoView=" + (pipRoundVideoView == null ? "null" : "@" + System.identityHashCode(pipRoundVideoView))
-                + " currentTextureView=" + (currentTextureView == null ? "null" : "@" + System.identityHashCode(currentTextureView))
-                + " currentTextureViewHasSurface=" + (currentTextureView != null && currentTextureView.getSurfaceTexture() != null)
-                + " videoPlayerNotNull=" + (videoPlayer != null));
+        if (messageObject.getId() == Long.MIN_VALUE) {
         }
 
         try {

@@ -37,7 +37,6 @@ import com.google.android.exoplayer2.util.Log;
 
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.ui.PotokDebugLog;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AnimatedEmojiSpan;
 import org.telegram.ui.Components.AnimatedFileDrawable;
@@ -1289,22 +1288,11 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
         // в приложении (drawDrawable вызывается для ВСЕГО, не только кружков).
         if (isRoundVideo) {
             long roundVideoMsgId = currentParentObject instanceof MessageObject ? ((MessageObject) currentParentObject).getId() : 0;
-            PotokDebugLog.d("ROUNDVID_MASK", "drawDrawable ENTRY msgId=" + roundVideoMsgId + " imageX=" + imageX + " imageY=" + imageY
-                + " imageW=" + imageW + " imageH=" + imageH
-                + " orientation=" + orientation + " invert=" + invert
-                + " roundRadius0=" + (roundRadius.length > 0 ? roundRadius[0] : -1)
-                + " isRoundRect=" + isRoundRect + " useRoundRadius=" + useRoundRadius
-                + " sideClip=" + sideClip + " isAspectFit=" + isAspectFit
-                + " backgroundThreadDrawHolder=" + (backgroundThreadDrawHolder != null));
             // ⚠️ ДИАГНОСТИКА (TARGETPOST, по требованию пользователя): безусловная
             // запись КАЖДОЙ отрисовки конкретно для целевого поста (PotokDebugLog.
             // TARGET_MESSAGE_ID), без гейтов по изменению — гарантированная фиксация
             // независимо от того, где именно этот пост отрисовывается (лента/канал).
-            if (roundVideoMsgId == PotokDebugLog.TARGET_MESSAGE_ID) {
-                PotokDebugLog.d("TARGETPOST", "ImageReceiver.drawDrawable msgId=" + roundVideoMsgId
-                    + " imageX=" + imageX + " imageY=" + imageY + " imageW=" + imageW + " imageH=" + imageH
-                    + " roundRadius0=" + (roundRadius.length > 0 ? roundRadius[0] : -1)
-                    + " isRoundRect=" + isRoundRect + " useRoundRadius=" + useRoundRadius);
+            if (roundVideoMsgId == Long.MIN_VALUE) {
             }
         }
         if (drawable instanceof BitmapDrawable) {
@@ -1469,14 +1457,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                     // Это то самое "ДО рисования", которого раньше не было в логах.
                     if (isRoundVideo) {
                         long __targetLogMsgId = currentParentObject instanceof MessageObject ? ((MessageObject) currentParentObject).getId() : 0;
-                        if (__targetLogMsgId == PotokDebugLog.TARGET_MESSAGE_ID) {
-                            PotokDebugLog.d("TARGETPOST", "ImageReceiver.roundRect BEFORE_ASYMMETRIC_BRANCH msgId=" + __targetLogMsgId
-                                + " roundRect=" + roundRect + " scale=" + scale
-                                + " scaleW=" + scaleW + " scaleH=" + scaleH + " scaleDiff=" + Math.abs(scaleW - scaleH)
-                                + " bitmapW=" + bitmapW + " bitmapH=" + bitmapH
-                                + " realImageW=" + realImageW + " realImageH=" + realImageH
-                                + " imageX=" + imageX + " imageY=" + imageY + " imageW=" + imageW + " imageH=" + imageH
-                                + " sideClip=" + sideClip);
+                        if (__targetLogMsgId == Long.MIN_VALUE) {
                         }
                     }
                     if (Math.abs(scaleW - scaleH) > 0.0005f) {
@@ -1485,9 +1466,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                             drawRegion.set(imageX - (bitmapW - realImageW) / 2, imageY, imageX + (bitmapW + realImageW) / 2, imageY + realImageH);
                             if (isRoundVideo) {
                                 long __targetLogMsgId2 = currentParentObject instanceof MessageObject ? ((MessageObject) currentParentObject).getId() : 0;
-                                if (__targetLogMsgId2 == PotokDebugLog.TARGET_MESSAGE_ID) {
-                                    PotokDebugLog.d("TARGETPOST", "ImageReceiver.asymmetricBranch=WIDE(bitmapW/scaleH>realImageW) msgId=" + __targetLogMsgId2
-                                        + " drawRegion=" + drawRegion);
+                                if (__targetLogMsgId2 == Long.MIN_VALUE) {
                                 }
                             }
                         } else {
@@ -1495,9 +1474,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                             drawRegion.set(imageX, imageY - (bitmapH - realImageH) / 2, imageX + realImageW, imageY + (bitmapH + realImageH) / 2);
                             if (isRoundVideo) {
                                 long __targetLogMsgId3 = currentParentObject instanceof MessageObject ? ((MessageObject) currentParentObject).getId() : 0;
-                                if (__targetLogMsgId3 == PotokDebugLog.TARGET_MESSAGE_ID) {
-                                    PotokDebugLog.d("TARGETPOST", "ImageReceiver.asymmetricBranch=TALL(else) msgId=" + __targetLogMsgId3
-                                        + " drawRegion=" + drawRegion);
+                                if (__targetLogMsgId3 == Long.MIN_VALUE) {
                                 }
                             }
                         }
@@ -1505,9 +1482,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                         drawRegion.set(imageX, imageY, imageX + realImageW, imageY + realImageH);
                         if (isRoundVideo) {
                             long __targetLogMsgId4 = currentParentObject instanceof MessageObject ? ((MessageObject) currentParentObject).getId() : 0;
-                            if (__targetLogMsgId4 == PotokDebugLog.TARGET_MESSAGE_ID) {
-                                PotokDebugLog.d("TARGETPOST", "ImageReceiver.asymmetricBranch=SYMMETRIC msgId=" + __targetLogMsgId4
-                                    + " drawRegion=" + drawRegion);
+                            if (__targetLogMsgId4 == Long.MIN_VALUE) {
                             }
                         }
                     }
@@ -1540,22 +1515,11 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                             // применяется ДОПОЛНИТЕЛЬНЫЙ компенсирующий scale поверх
                             // обычного center-crop. Если drawRegion/bitmapW/H здесь не
                             // соответствуют реальному видимому окну — вот кандидат №1.
-                            PotokDebugLog.d("ROUNDVID_MASK", "isRoundVideo msgId=" + roundVideoMsgId2 + " postScale=" + postScale
-                                + " realImageW=" + realImageW + " realImageH=" + realImageH
-                                + " roundMessageInset=" + AndroidUtilities.roundMessageInset
-                                + " drawRegion=" + drawRegion + " bitmapW=" + bitmapW + " bitmapH=" + bitmapH
-                                + " scaleW=" + scaleW + " scaleH=" + scaleH + " scale=" + scale);
                             // ⚠️ TARGETPOST — безусловная запись именно для целевого поста,
                             // без гейтов; это единственное место где реально применяется
                             // компенсирующий scale, поэтому здесь особенно важно не потерять
                             // ни одной записи для конкретного поста, который проверяет пользователь.
-                            if (roundVideoMsgId2 == PotokDebugLog.TARGET_MESSAGE_ID) {
-                                PotokDebugLog.d("TARGETPOST", "ImageReceiver.postScale msgId=" + roundVideoMsgId2
-                                    + " postScale=" + postScale + " realImageW=" + realImageW + " realImageH=" + realImageH
-                                    + " roundMessageInset=" + AndroidUtilities.roundMessageInset
-                                    + " drawRegion=" + drawRegion + " bitmapW=" + bitmapW + " bitmapH=" + bitmapH
-                                    + " scaleW=" + scaleW + " scaleH=" + scaleH + " scale=" + scale
-                                    + " shaderMatrix=" + shaderMatrix);
+                            if (roundVideoMsgId2 == Long.MIN_VALUE) {
                             }
                             // ⚠️ ФИКС теории пользователя (пост 973): раньше postScale крутился
                             // вокруг центра drawRegion, а не центра маски-круга (roundRect). В
@@ -1569,17 +1533,9 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                             // ⚠️ THEORYCHECK (пост 973) — безусловно, без гейтов: пишем оба центра
                             // и их расхождение НА КАЖДЫЙ кадр отрисовки целевого поста, чтобы
                             // подтвердить/опровергнуть саму теорию (был ли сдвиг реально ненулевым).
-                            if (roundVideoMsgId2 == PotokDebugLog.THEORY_SHADER_PIVOT_MSGID) {
+                            if (roundVideoMsgId2 == Long.MIN_VALUE) {
                                 float pivotDx = drawRegion.centerX() - roundRect.centerX();
                                 float pivotDy = drawRegion.centerY() - roundRect.centerY();
-                                PotokDebugLog.d("THEORYCHECK", "SHADER_PIVOT msgId=" + roundVideoMsgId2
-                                    + " drawRegionCenter=(" + drawRegion.centerX() + "," + drawRegion.centerY() + ")"
-                                    + " roundRectCenter=(" + roundRect.centerX() + "," + roundRect.centerY() + ")"
-                                    + " pivotDx=" + pivotDx + " pivotDy=" + pivotDy
-                                    + " PIVOT_WAS_OFFSET=" + (Math.abs(pivotDx) > 0.5f || Math.abs(pivotDy) > 0.5f)
-                                    + " bitmapW=" + bitmapW + " bitmapH=" + bitmapH
-                                    + " realImageW=" + realImageW + " realImageH=" + realImageH
-                                    + " scaleW=" + scaleW + " scaleH=" + scaleH);
                             }
                             shaderMatrix.postScale(postScale, postScale, roundRect.centerX(), roundRect.centerY());
                         }
@@ -1615,13 +1571,8 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                         roundPaint.setAlpha(alpha);
 
                         long __targetLogMsgId5 = isRoundVideo && currentParentObject instanceof MessageObject ? ((MessageObject) currentParentObject).getId() : 0;
-                        boolean __targetLogGate = isRoundVideo && __targetLogMsgId5 == PotokDebugLog.TARGET_MESSAGE_ID;
+                        boolean __targetLogGate = isRoundVideo && __targetLogMsgId5 == Long.MIN_VALUE;
                         if (__targetLogGate) {
-                            PotokDebugLog.d("TARGETPOST", "ImageReceiver DRAW_BEFORE msgId=" + __targetLogMsgId5
-                                + " isRoundRect=" + isRoundRect + " useRoundRadius=" + useRoundRadius
-                                + " roundRadius0=" + (roundRadius.length > 0 ? roundRadius[0] : -1)
-                                + " roundRect=" + roundRect + " canvasNull=" + (canvas == null)
-                                + " shaderMatrix=" + shaderMatrix);
                         }
                         if (isRoundRect && useRoundRadius) {
                             try {
@@ -1632,26 +1583,21 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                                             AndroidUtilities.rectTmp.inset(-(drawRegion.width() * ReactionLastFrame.LAST_FRAME_SCALE - drawRegion.width()) / 2f, -(drawRegion.height() * ReactionLastFrame.LAST_FRAME_SCALE - drawRegion.height()) / 2f);
                                             canvas.drawRect(AndroidUtilities.rectTmp, roundPaint);
                                             if (__targetLogGate) {
-                                                PotokDebugLog.d("TARGETPOST", "ImageReceiver DRAW_AFTER msgId=" + __targetLogMsgId5 + " path=drawRect(reactionLastFrame) rect=" + AndroidUtilities.rectTmp);
                                             }
                                         } else {
                                             canvas.drawRect(roundRect, roundPaint);
                                             if (__targetLogGate) {
-                                                PotokDebugLog.d("TARGETPOST", "ImageReceiver DRAW_AFTER msgId=" + __targetLogMsgId5 + " path=drawRect(roundRadius0==0) rect=" + roundRect);
                                             }
                                         }
                                     } else {
                                         canvas.drawRoundRect(roundRect, roundRadius[0], roundRadius[0], roundPaint);
                                         if (__targetLogGate) {
-                                            PotokDebugLog.d("TARGETPOST", "ImageReceiver DRAW_AFTER msgId=" + __targetLogMsgId5 + " path=drawRoundRect rect=" + roundRect + " radius=" + roundRadius[0]);
                                         }
                                     }
                                 } else if (__targetLogGate) {
-                                    PotokDebugLog.d("TARGETPOST", "ImageReceiver DRAW_SKIPPED msgId=" + __targetLogMsgId5 + " reason=canvas_is_null");
                                 }
                             } catch (Exception e) {
                                 if (__targetLogGate) {
-                                    PotokDebugLog.d("TARGETPOST", "ImageReceiver DRAW_EXCEPTION msgId=" + __targetLogMsgId5 + " ex=" + e);
                                 }
                                 if (backgroundThreadDrawHolder == null) {
                                     onBitmapException(bitmapDrawable);
@@ -1669,10 +1615,8 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                             if (canvas != null) {
                                 canvas.drawPath(roundPath, roundPaint);
                                 if (__targetLogGate) {
-                                    PotokDebugLog.d("TARGETPOST", "ImageReceiver DRAW_AFTER msgId=" + __targetLogMsgId5 + " path=drawPath(roundPath) rect=" + roundRect);
                                 }
                             } else if (__targetLogGate) {
-                                PotokDebugLog.d("TARGETPOST", "ImageReceiver DRAW_SKIPPED msgId=" + __targetLogMsgId5 + " reason=canvas_is_null(path-branch)");
                             }
                         }
                     }

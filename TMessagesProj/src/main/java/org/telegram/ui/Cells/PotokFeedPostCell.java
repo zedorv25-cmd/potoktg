@@ -306,6 +306,9 @@ public class PotokFeedPostCell extends LinearLayout {
 
     // --- Текст + раскрытие ---
     private final TextView textView;
+    private final TextView translationView;
+    private boolean textTapOnLink;
+    private long textTapDuration;
     private final TextView expandButton;
     private boolean isExpanded = false;
 
@@ -793,6 +796,18 @@ public class PotokFeedPostCell extends LinearLayout {
         // отменялся бы родителями точно так же, как раньше отменялся у остальной
         // карточки.
 
+        // нажатие по тексту (не по ссылке и не удержание) открывает меню поста
+        textView.setOnClickListener(v -> {
+            if (!textTapOnLink && !savedMode && textTapDuration < android.view.ViewConfiguration.getLongPressTimeout()) {
+                showPostMenu(v);
+            }
+        });
+
+        translationView = new TextView(context);
+        translationView.setTextSize(org.telegram.messenger.SharedConfig.fontSize);
+        translationView.setTextColor(Theme.getColor(Theme.key_chat_messageTextIn, resourcesProvider));
+        translationView.setVisibility(GONE);
+
         // --- Кнопка «ещё» ---
         expandButton = new TextView(context);
         expandButton.setTextSize(14);
@@ -1262,6 +1277,7 @@ public class PotokFeedPostCell extends LinearLayout {
         // видны), пометка "Анонимный опрос"/"Опрос" и число проголосовавших внизу.
         addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 11, 7, 11, 0));
         addView(expandButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 11, 6, 11, 0));
+        addView(translationView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 11, 8, 11, 0));
 
         pollView = new PollView(context, resourcesProvider);
         pollView.setVisibility(GONE);
@@ -1571,6 +1587,11 @@ public class PotokFeedPostCell extends LinearLayout {
             textView.setMovementMethod(new android.text.method.LinkMovementMethod() {
                 @Override
                 public boolean onTouchEvent(TextView widget, android.text.Spannable buffer, MotionEvent event) {
+                    if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                        textTapOnLink = isOnLink(widget, buffer, event);
+                    } else if (event.getAction() == MotionEvent.ACTION_UP) {
+                        textTapDuration = event.getEventTime() - event.getDownTime();
+                    }
                     boolean result = super.onTouchEvent(widget, buffer, event);
                     widget.scrollTo(0, 0);
                     return result;
@@ -1979,9 +2000,12 @@ public class PotokFeedPostCell extends LinearLayout {
         }
         removeView(textView);
         removeView(expandButton);
+        removeView(translationView);
         int at = indexOfChild(textAbove ? carouselView : pollView);
         addView(textView, at);
         addView(expandButton, at + 1);
+        addView(translationView, at + 2);
+        bindTranslation();
     }
 
     /**
@@ -2935,9 +2959,19 @@ public class PotokFeedPostCell extends LinearLayout {
         layout.setBackgroundColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground));
 
         int idx = 0;
+        final boolean noForwards = currentChannel != null && org.telegram.messenger.MessagesController.getInstance(currentMessage.currentAccount).isChatNoForwards(currentChannel);
+
+        layout.addView(createReactionsStrip(), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        addMenuItem(layout, org.telegram.messenger.R.string.PotokReply, org.telegram.messenger.R.drawable.menu_reply, () -> {
+            if (commentsRow.getVisibility() == VISIBLE) openComments(); else openPostInChannel();
+        });
+        if (!noForwards && !android.text.TextUtils.isEmpty(msgText)) {
+            final CharSequence fragmentText = msgText;
+            addMenuItem(layout, org.telegram.messenger.R.string.PotokCopyFragment, org.telegram.messenger.R.drawable.msg_copy, () -> showCopyFragment(fragmentText));
+        }
 
         // Копировать текст
-        if (!android.text.TextUtils.isEmpty(msgText)) {
+        if (!noForwards && !android.text.TextUtils.isEmpty(msgText)) {
             final CharSequence finalText = msgText;
             ActionBarMenuSubItem copyText = new ActionBarMenuSubItem(getContext(), idx == 0, false, null);
             copyText.setMinimumWidth(AndroidUtilities.dp(200));
@@ -3037,7 +3071,7 @@ public class PotokFeedPostCell extends LinearLayout {
                 || (mo.photoThumbs != null && !mo.photoThumbs.isEmpty());
             if (hasMedia) mediaToSave.add(mo);
         }
-        if (!mediaToSave.isEmpty() && parentFragment != null) {
+        if (!noForwards && !mediaToSave.isEmpty() && parentFragment != null) {
             // Раньше кнопка всегда была "Сохранить в галерею" с иконкой галереи —
             // для чисто аудио-поста это и звучало, и выглядело неуместно (видна
             // была "кнопка для фото-видео"). Теперь текст/иконка зависят от
@@ -3090,6 +3124,7 @@ public class PotokFeedPostCell extends LinearLayout {
         forward.setMinimumWidth(AndroidUtilities.dp(200));
         forward.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.Forward), org.telegram.messenger.R.drawable.msg_forward);
         layout.addView(forward);
+        forward.setVisibility(noForwards ? GONE : VISIBLE);
         forward.setOnClickListener(v -> {
             if (postMenuWindow != null) postMenuWindow.dismiss();
             openForwardDialog(false);
@@ -3100,6 +3135,7 @@ public class PotokFeedPostCell extends LinearLayout {
         forwardNoAuthor.setMinimumWidth(AndroidUtilities.dp(200));
         forwardNoAuthor.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokForwardNoAuthor), org.telegram.messenger.R.drawable.msg_forward_replace);
         layout.addView(forwardNoAuthor);
+        forwardNoAuthor.setVisibility(noForwards ? GONE : VISIBLE);
         forwardNoAuthor.setOnClickListener(v -> {
             if (postMenuWindow != null) postMenuWindow.dismiss();
             openForwardDialog(true);
@@ -3109,17 +3145,16 @@ public class PotokFeedPostCell extends LinearLayout {
         layout.addView(new ActionBarPopupWindow.GapView(getContext(), null), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
         ActionBarMenuSubItem translate = new ActionBarMenuSubItem(getContext(), true, false, null);
         translate.setMinimumWidth(AndroidUtilities.dp(200));
-        translate.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.TranslateMessage), org.telegram.messenger.R.drawable.msg_translate);
+        final String key = translationKey();
+        translate.setTextAndIcon(org.telegram.messenger.LocaleController.getString(translationShown.contains(key)
+            ? org.telegram.messenger.R.string.PotokShowOriginal
+            : org.telegram.messenger.R.string.TranslateMessage), org.telegram.messenger.R.drawable.msg_translate);
         layout.addView(translate);
+        translate.setVisibility(android.text.TextUtils.isEmpty(msgText) ? GONE : VISIBLE);
         final CharSequence finalMsgText = msgText;
         translate.setOnClickListener(v -> {
             if (postMenuWindow != null) postMenuWindow.dismiss();
-            if (parentActivity != null && !android.text.TextUtils.isEmpty(finalMsgText)) {
-                String toLang = TranslateAlert2.getToLanguage();
-                TranslateAlert2.showAlert(parentActivity, null,
-                    org.telegram.messenger.UserConfig.selectedAccount,
-                    null, toLang, finalMsgText, null, false, null, null);
-            }
+            toggleTranslation(key, finalMsgText);
         });
 
         // Сохранить в избранное
@@ -3127,6 +3162,7 @@ public class PotokFeedPostCell extends LinearLayout {
         saveFav.setMinimumWidth(AndroidUtilities.dp(200));
         saveFav.setTextAndIcon(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.AddToFavorites), org.telegram.messenger.R.drawable.msg_saved);
         layout.addView(saveFav);
+        saveFav.setVisibility(noForwards ? GONE : VISIBLE);
         saveFav.setOnClickListener(v -> {
             if (postMenuWindow != null) postMenuWindow.dismiss();
             // Пересылаем в Избранное (Saved Messages)
@@ -3169,6 +3205,8 @@ public class PotokFeedPostCell extends LinearLayout {
             }
         });
 
+        addMenuItem(layout, org.telegram.messenger.R.string.PotokProperties, org.telegram.messenger.R.drawable.msg_info, this::showProperties);
+
         postMenuWindow = new ActionBarPopupWindow(layout, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
         postMenuWindow.setFocusable(true);
         postMenuWindow.setOutsideTouchable(true);
@@ -3185,8 +3223,140 @@ public class PotokFeedPostCell extends LinearLayout {
         anchor.getLocationInWindow(location);
         int x = location[0] + anchor.getWidth() - layout.getMeasuredWidth();
         int y = location[1] + anchor.getHeight();
+        // меню длинное: не даём ему уйти за экран, лишнее прокручивается
+        int maxHeight = (int) (AndroidUtilities.displaySize.y * 0.75f);
+        int height = Math.min(layout.getMeasuredHeight(), maxHeight);
+        postMenuWindow.setHeight(height);
+        if (anchor == textView) {
+            x = location[0] + dp(12);
+            y = location[1] + dp(8);
+        }
+        y = Math.max(dp(40), Math.min(y, AndroidUtilities.displaySize.y - height));
         postMenuWindow.showAtLocation(anchor, android.view.Gravity.LEFT | android.view.Gravity.TOP, x, y);
         ActionBarPopupWindow.startAnimation(layout);
+    }
+
+    private static boolean isOnLink(TextView widget, android.text.Spannable buffer, MotionEvent event) {
+        android.text.Layout layout = widget.getLayout();
+        if (layout == null) return false;
+        int x = (int) event.getX() - widget.getTotalPaddingLeft() + widget.getScrollX();
+        int y = (int) event.getY() - widget.getTotalPaddingTop() + widget.getScrollY();
+        int offset = layout.getOffsetForHorizontal(layout.getLineForVertical(y), x);
+        return buffer.getSpans(offset, offset, android.text.style.ClickableSpan.class).length > 0;
+    }
+
+    private void addMenuItem(ActionBarPopupWindow.ActionBarPopupWindowLayout layout, int title, int icon, Runnable action) {
+        ActionBarMenuSubItem item = new ActionBarMenuSubItem(getContext(), false, false, null);
+        item.setMinimumWidth(dp(200));
+        item.setTextAndIcon(LocaleController.getString(title), icon);
+        layout.addView(item);
+        item.setOnClickListener(v -> {
+            if (postMenuWindow != null) postMenuWindow.dismiss();
+            action.run();
+        });
+    }
+
+    // до 6 реакций: сначала те, что уже есть у поста, потом обычные
+    private View createReactionsStrip() {
+        java.util.LinkedHashSet<String> emojis = new java.util.LinkedHashSet<>();
+        TLRPC.TL_messageReactions reactions = currentMessage.messageOwner.reactions;
+        if (reactions != null) {
+            for (TLRPC.ReactionCount c : reactions.results) {
+                if (c.reaction instanceof TLRPC.TL_reactionEmoji && emojis.size() < 6) {
+                    emojis.add(((TLRPC.TL_reactionEmoji) c.reaction).emoticon);
+                }
+            }
+        }
+        for (String e : new String[]{"\uD83D\uDC4D", "\u2764", "\uD83D\uDD25", "\uD83D\uDC4F", "\uD83D\uDE01", "\uD83D\uDC4E"}) {
+            if (emojis.size() < 6) emojis.add(e);
+        }
+        LinearLayout strip = new LinearLayout(getContext());
+        strip.setOrientation(LinearLayout.HORIZONTAL);
+        strip.setPadding(dp(6), 0, dp(6), 0);
+        for (String emoji : emojis) {
+            TextView view = new TextView(getContext());
+            view.setTextSize(22);
+            view.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            view.setGravity(Gravity.CENTER);
+            view.setText(org.telegram.messenger.Emoji.replaceEmoji(emoji, view.getPaint().getFontMetricsInt(), false));
+            view.setOnClickListener(v -> {
+                if (postMenuWindow != null) postMenuWindow.dismiss();
+                reactionsRow.react(emoji);
+            });
+            strip.addView(view, LayoutHelper.createLinear(38, 48));
+        }
+        return strip;
+    }
+
+    private void showCopyFragment(CharSequence text) {
+        TextView view = new TextView(getContext());
+        view.setText(text.toString());
+        view.setTextSize(16);
+        view.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        view.setTextIsSelectable(true);
+        view.setPadding(dp(22), dp(4), dp(22), dp(4));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(getContext());
+        scroll.addView(view);
+        AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
+        builder.setTitle(LocaleController.getString(org.telegram.messenger.R.string.PotokCopyFragment));
+        builder.setView(scroll);
+        builder.setPositiveButton(LocaleController.getString(org.telegram.messenger.R.string.Close), null);
+        builder.show();
+    }
+
+    private void showProperties() {
+        if (currentMessage == null) return;
+        TLRPC.Message m = currentMessage.messageOwner;
+        java.text.DateFormat format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT);
+        StringBuilder text = new StringBuilder();
+        text.append(LocaleController.getString(org.telegram.messenger.R.string.PotokPropDate)).append(": ").append(format.format(new java.util.Date(m.date * 1000L)));
+        if (m.edit_date != 0) {
+            text.append('\n').append(LocaleController.getString(org.telegram.messenger.R.string.PotokPropEdited)).append(": ").append(format.format(new java.util.Date(m.edit_date * 1000L)));
+        }
+        text.append('\n').append(LocaleController.getString(org.telegram.messenger.R.string.PotokPropViews)).append(": ").append(m.views);
+        text.append('\n').append(LocaleController.getString(org.telegram.messenger.R.string.PotokPropForwards)).append(": ").append(m.forwards);
+        if (m.replies != null) {
+            text.append('\n').append(LocaleController.getString(org.telegram.messenger.R.string.PotokPropComments)).append(": ").append(m.replies.replies);
+        }
+        text.append("\nID: ").append(m.id);
+        AlertDialog.Builder builder = new AlertDialog.Builder(getContext());
+        builder.setTitle(LocaleController.getString(org.telegram.messenger.R.string.PotokProperties));
+        builder.setMessage(text.toString());
+        builder.setPositiveButton(LocaleController.getString(org.telegram.messenger.R.string.Close), null);
+        builder.show();
+    }
+
+    // переводы живут до закрытия приложения, чтобы не теряться при прокрутке
+    private static final java.util.HashMap<String, CharSequence> translations = new java.util.HashMap<>();
+    private static final java.util.HashSet<String> translationShown = new java.util.HashSet<>();
+
+    private String translationKey() {
+        int edited = currentMessage.messageOwner != null ? currentMessage.messageOwner.edit_date : 0;
+        return currentMessage.currentAccount + ":" + currentMessage.getDialogId() + ":" + currentMessage.getId() + ":" + edited;
+    }
+
+    private void bindTranslation() {
+        String key = translationKey();
+        boolean show = translationShown.contains(key) && translations.containsKey(key);
+        translationView.setText(show ? translations.get(key) : null);
+        translationView.setVisibility(show ? VISIBLE : GONE);
+    }
+
+    private void toggleTranslation(String key, CharSequence source) {
+        if (translationShown.remove(key)) {
+            bindTranslation();
+            return;
+        }
+        org.telegram.ui.PotokTranslator.translate(parentActivity, source.toString(), (text, from, to) -> {
+            String header = LocaleController.getString(org.telegram.messenger.R.string.PotokTranslation) + " · "
+                + org.telegram.ui.PotokTranslator.name(from) + " → " + org.telegram.ui.PotokTranslator.name(to);
+            android.text.SpannableString result = new android.text.SpannableString(header + "\n" + text);
+            result.setSpan(new android.text.style.RelativeSizeSpan(0.8f), 0, header.length(), 0);
+            result.setSpan(new android.text.style.ForegroundColorSpan(Theme.getColor(Theme.key_chat_messageLinkIn)), 0, header.length(), 0);
+            translations.put(key, result);
+            translationShown.add(key);
+            if (currentMessage != null && key.equals(translationKey())) bindTranslation();
+        });
     }
 
     private void openForwardDialog(boolean noAuthor) {

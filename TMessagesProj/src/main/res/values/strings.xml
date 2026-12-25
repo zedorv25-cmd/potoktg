@@ -10934,4 +10934,25 @@
     <string name="PotokPollAnonymous">Anonymous poll</string>
     <string name="PotokPollClosed">closed</string>
     <string name="PotokPollMultiple">multiple choice</string>
+    <string name="PotokReply">Reply</string>
+    <string name="PotokCopyFragment">Copy fragment</string>
+    <string name="PotokProperties">Post details</string>
+    <string name="PotokPropDate">Date</string>
+    <string name="PotokPropEdited">Edited</string>
+    <string name="PotokPropViews">Views</string>
+    <string name="PotokPropForwards">Forwards</string>
+    <string name="PotokPropComments">Comments</string>
+    <string name="PotokShowOriginal">Hide translation</string>
+    <string name="PotokTranslation">Translation</string>
+    <string name="PotokTranslateSettings">Post translation</string>
+    <string name="PotokTranslateTo">Translate into</string>
+    <string name="PotokDownload">Download</string>
+    <string name="PotokTranslateReady">Downloaded</string>
+    <string name="PotokTranslateDownloading">Downloading…</string>
+    <string name="PotokTranslateDownloadTitle">Download language?</string>
+    <string name="PotokTranslateDownloadText">Language packs: %1$s. About %2$d MB.</string>
+    <string name="PotokTranslateDeleteText">Delete this language pack?</string>
+    <string name="PotokTranslateUnsupported">This language is not supported yet</string>
+    <string name="PotokTranslateSameLanguage">The post is already in this language</string>
+    <string name="PotokTranslateFailed">Could not translate. Check your connection</string>
 </resources>

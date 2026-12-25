@@ -284,34 +284,6 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         }
     }
 
-    // ВРЕМЕННЫЙ debug-инструмент, см. комментарий у setOnLongClickListener в createView()
-    // выше. Показывает диалог с последними записанными строками PotokDebugLog,
-    // с кнопкой копирования в буфер (чтобы прислать текст обратно) и кнопкой очистки
-    // (чтобы перед повторным воспроизведением бага начать с чистого буфера).
-    private void showPotokDebugLogDialog(Context context) {
-        ScrollView scrollView = new ScrollView(context);
-        TextView textView = new TextView(context);
-        textView.setTextIsSelectable(true);
-        textView.setTextSize(12);
-        textView.setPadding(dp(16), dp(8), dp(16), dp(8));
-        textView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
-        textView.setText(PotokDebugLog.getAll());
-        scrollView.addView(textView, LayoutHelper.createScroll(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(context, getResourceProvider());
-        builder.setTitle("Логи Поток (блюр / двоение кадров)");
-        builder.setView(scrollView);
-        builder.setPositiveButton("Копировать", (dialog, which) -> {
-            ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null) {
-                cm.setPrimaryClip(ClipData.newPlainText("Поток debug log", PotokDebugLog.getAll()));
-            }
-        });
-        builder.setNeutralButton("Очистить", (dialog, which) -> PotokDebugLog.clear());
-        builder.setNegativeButton("Закрыть", null);
-        builder.show();
-    }
-
     @Override
     public View createView(Context context) {
         searching = false;
@@ -327,15 +299,6 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         } else {
             actionBar.setTitle(getString(R.string.Contacts));
         }
-        // Долгое нажатие на заголовок "Контакты" — просмотр буфера диагностических
-        // логов (см. PotokDebugLog).
-        if (actionBar.getTitleTextView() != null) {
-            actionBar.getTitleTextView().setOnLongClickListener(v -> {
-                showPotokDebugLogDialog(context);
-                return true;
-            });
-        }
-
         backDrawable = new BackDrawable(false);
         if (!hasMainTabs) {
             actionBar.setBackButtonDrawable(backDrawable);

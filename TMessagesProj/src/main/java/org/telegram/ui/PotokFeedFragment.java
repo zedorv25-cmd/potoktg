@@ -284,7 +284,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
 
     @Override
     public View createView(Context context) {
-        PotokDebugLog.log("PotokFeedLogo", "createView: НАЧАЛО");
         try {
             // Раньше здесь стоял actionBar.setAddToContainer(false) — полностью прятали
             // ActionBar, т.к. он же был источником "пустой полосы" (см. историю выше).
@@ -292,11 +291,8 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
             // цветом) + кнопка трёх точек. Настройка вынесена в setupActionBar(context).
             setupActionBar(context);
             View result = createViewInternal(context);
-            PotokDebugLog.log("PotokFeedLogo", "createView: УСПЕШНО завершён, вернул " + (result != null ? result.getClass().getSimpleName() : "null"));
             return result;
         } catch (Throwable t) {
-            PotokDebugLog.log("PotokFeedLogo", "createView: ИСКЛЮЧЕНИЕ " + t.getClass().getName() + ": " + t.getMessage()
-                + "\n" + android.util.Log.getStackTraceString(t));
             throw t;
         }
     }
@@ -380,7 +376,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         } catch (Exception e) {
             // Файл fonts/avenir_black.ttf не найден в assets — заголовок остаётся
             // на дефолтном жирном шрифте Telegram, пока файл не будет добавлен.
-            PotokDebugLog.log("PotokFeedLogo", "typefeed: fonts/avenir_black.ttf не найден в assets, использован дефолтный шрифт: " + e.getMessage());
         }
 
         ActionBarMenu menu = actionBar.createMenu();
@@ -392,7 +387,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                 if (id == MENU_ITEM_SEARCH) {
                     presentFragment(new PotokFeedSearchFragment());
                 } else if (id == MENU_ITEM_FILTER) {
-                    PotokDebugLog.log("PotokFeedLogo", "Клик: три точки — открываем меню ленты");
                     showThreeDotsMenu(context, menuItem);
                 }
             }
@@ -451,8 +445,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
             int topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
             lastAppliedTopInset = topInset;
             applyTopLayout(topInset);
-            PotokDebugLog.log("PotokFeedLogo", "WindowInsets: statusBars().top=" + topInset
-                    + " + actionBarHeight=" + ActionBar.getCurrentActionBarHeight());
             return insets;
         });
         frameLayout.requestApplyInsets();
@@ -674,10 +666,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(RecyclerView rv, int newState) {
-                PotokDebugLog.d("SCROLL_FEED", "onScrollStateChanged newState="
-                        + (newState == RecyclerView.SCROLL_STATE_IDLE ? "IDLE"
-                        : newState == RecyclerView.SCROLL_STATE_DRAGGING ? "DRAGGING"
-                        : newState == RecyclerView.SCROLL_STATE_SETTLING ? "SETTLING(fling)" : String.valueOf(newState)));
             }
 
             @Override
@@ -709,7 +697,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                     View child = listView.getChildAt(a);
                     if (!(child instanceof PotokFeedPostCell)) continue;
                     PotokFeedPostCell cell = (PotokFeedPostCell) child;
-                    if (cell.getRoundVideoMessageId() != PotokDebugLog.TARGET_MESSAGE_ID) continue;
+                    if (cell.getRoundVideoMessageId() != Long.MIN_VALUE) continue;
                     int[] bounds = cell.getRoundVideoVisibleScreenBoundsForLog();
                     if (bounds == null) continue;
                     int[] listLoc = new int[2];
@@ -718,11 +706,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                     int listBottom = listLoc[1] + listView.getHeight();
                     boolean clippedTop = bounds[1] < listTop;
                     boolean clippedBottom = bounds[3] > listBottom;
-                    PotokDebugLog.d("TARGETPOST", "CLIP_CHECK msgId=" + PotokDebugLog.TARGET_MESSAGE_ID
-                            + " circleTop=" + bounds[1] + " circleBottom=" + bounds[3]
-                            + " listViewTop=" + listTop + " listViewBottom=" + listBottom
-                            + " CLIPPED_BY_TOP=" + clippedTop + " CLIPPED_BY_BOTTOM=" + clippedBottom
-                            + " clipChildren=" + listView.getClipChildren());
                 }
                 // ⚠️ THEORYCHECK (пост 967) — теория: swipeRefreshLayout, который
                 // ОБОРАЧИВАЕТ listView, тоже ViewGroup со своим clipChildren=true
@@ -734,7 +717,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                     View child = listView.getChildAt(a);
                     if (!(child instanceof PotokFeedPostCell)) continue;
                     PotokFeedPostCell cell = (PotokFeedPostCell) child;
-                    if (cell.getRoundVideoMessageId() != PotokDebugLog.THEORY_SWIPEREFRESH_MSGID) continue;
+                    if (cell.getRoundVideoMessageId() != Long.MIN_VALUE) continue;
                     int[] bounds = cell.getRoundVideoVisibleScreenBoundsForLog();
                     if (bounds == null || swipeRefreshLayout == null) continue;
                     int[] srlLoc = new int[2];
@@ -743,11 +726,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                     int srlBottom = srlLoc[1] + swipeRefreshLayout.getHeight();
                     boolean clippedTop = bounds[1] < srlTop;
                     boolean clippedBottom = bounds[3] > srlBottom;
-                    PotokDebugLog.d("THEORYCHECK", "SWIPEREFRESH_CLIP msgId=" + PotokDebugLog.THEORY_SWIPEREFRESH_MSGID
-                            + " circleTop=" + bounds[1] + " circleBottom=" + bounds[3]
-                            + " swipeRefreshTop=" + srlTop + " swipeRefreshBottom=" + srlBottom
-                            + " CLIPPED_BY_TOP=" + clippedTop + " CLIPPED_BY_BOTTOM=" + clippedBottom
-                            + " swipeRefreshClipChildren=" + swipeRefreshLayout.getClipChildren());
                 }
                 // ⚠️ THEORYCHECK (пост 968) — теория: сверху рисуется оверлей
                 // (miniPlayerGapBlur — блюр-полоса под мини-плеер, добавлен ПОСЛЕ
@@ -759,7 +737,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                     View child = listView.getChildAt(a);
                     if (!(child instanceof PotokFeedPostCell)) continue;
                     PotokFeedPostCell cell = (PotokFeedPostCell) child;
-                    if (cell.getRoundVideoMessageId() != PotokDebugLog.THEORY_OVERLAY_MSGID) continue;
+                    if (cell.getRoundVideoMessageId() != Long.MIN_VALUE) continue;
                     int[] bounds = cell.getRoundVideoVisibleScreenBoundsForLog();
                     if (bounds == null || miniPlayerGapBlur == null) continue;
                     int[] overlayLoc = new int[2];
@@ -768,11 +746,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                     int overlayBottom = overlayLoc[1] + miniPlayerGapBlur.getHeight();
                     boolean intersects = bounds[1] < overlayBottom && bounds[3] > overlayTop
                             && miniPlayerGapBlur.getVisibility() == View.VISIBLE;
-                    PotokDebugLog.d("THEORYCHECK", "OVERLAY_CHECK msgId=" + PotokDebugLog.THEORY_OVERLAY_MSGID
-                            + " circleTop=" + bounds[1] + " circleBottom=" + bounds[3]
-                            + " overlayTop=" + overlayTop + " overlayBottom=" + overlayBottom
-                            + " overlayVisibility=" + miniPlayerGapBlur.getVisibility()
-                            + " INTERSECTS_OVERLAY=" + intersects);
                 }
                 // Пост, докрутившийся до видимой области экрана, считается
                 // просмотренным — засчитываем это как прочтение в чате канала.
@@ -867,7 +840,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         for (TLRPC.Chat channel : channels) {
             channelNames.append(channel.title).append(" (id=").append(channel.id).append("); ");
         }
-        PotokDebugLog.log("PotokFeedLogo", "loadFeed: найдено каналов = " + channels.size() + ": " + channelNames);
         for (TLRPC.Chat channel : channels) {
             addChannelToFeed(channel);
         }
@@ -925,10 +897,8 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                     }
                 }
             }
-            PotokDebugLog.log("PotokFeedLogo", "История поиска: сырых записей=" + arrayList.size() + " каналов после фильтра=" + recentChannels.size());
             AndroidUtilities.runOnUIThread(() -> {
                 for (TLRPC.Chat channel : recentChannels) {
-                    PotokDebugLog.log("PotokFeedLogo", "История поиска: добавляю в ленту канал id=" + channel.id + " (" + channel.title + ")");
                     addChannelToFeed(channel);
                 }
             });
@@ -951,7 +921,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit().putStringSet(PREFS_KEY_HIDDEN, hiddenChannelIds).apply();
         }
-        PotokDebugLog.log("PotokFeedLogo", "Канал скрыт из поста: id=" + id + " скрыто всего=" + hiddenChannelIds.size());
         rebuildAndShowAllItems();
     }
 
@@ -1034,7 +1003,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
             hiddenChannelIds = new HashSet<>(pendingHidden);
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit().putStringSet(PREFS_KEY_HIDDEN, hiddenChannelIds).apply();
-            PotokDebugLog.log("PotokFeedLogo", "Фильтр применён: скрыто=" + hiddenChannelIds.size());
             rebuildAndShowAllItems();
             if (threeDotsMenuWindow != null) threeDotsMenuWindow.dismiss();
         });
@@ -1093,7 +1061,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         filterItem.setMinimumWidth(AndroidUtilities.dp(220));
         filterItem.setOnClickListener(v -> {
             if (allChannels.isEmpty()) {
-                PotokDebugLog.log("PotokFeedLogo", "Фильтр: каналов пока нет");
                 return;
             }
             layout.getSwipeBack().openForeground(filterMenuIndex);
@@ -1172,9 +1139,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         int mediaMenuHeight = paddingVertical + mediaMenuView.getMeasuredHeight();
         int forcedPopupHeight = Math.max(mainMenuContentHeight, Math.max(filterMenuHeight, mediaMenuHeight));
         threeDotsMenuWindow.setHeight(forcedPopupHeight);
-        PotokDebugLog.log("FEED_MENU_DIAG", "принудительная высота попапа: forcedPopupHeight=" + forcedPopupHeight
-            + " (mainMenu=" + mainMenuContentHeight + " filterMenu=" + filterMenuHeight + " mediaMenu=" + mediaMenuHeight
-            + " было измерено layout=" + layout.getMeasuredHeight() + ")");
 
         // ВРЕМЕННАЯ ДИАГНОСТИКА (тег FEED_MENU_DIAG): ловим баг "Обратная связь"
         // не сразу видна в попапе. Логируем состояние сразу после measure() и,
@@ -1182,8 +1146,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         // счётчик subItems после показа окажется 4 вместо 5, значит пункт не
         // попадает в дерево вида; если 5, но пункт не виден — дело в отрисовке/
         // высоте попапа, а не в составе меню.
-        PotokDebugLog.log("FEED_MENU_DIAG", "после measure(): " + layout.getMeasuredWidth() + "x" + layout.getMeasuredHeight()
-            + " subItems=" + countActionBarMenuSubItems(layout));
 
         layout.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
             @Override
@@ -1191,10 +1153,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                 layout.getViewTreeObserver().removeOnGlobalLayoutListener(this);
                 int[] realLoc = new int[2];
                 layout.getLocationOnScreen(realLoc);
-                PotokDebugLog.log("FEED_MENU_DIAG", "после показа на экране: " + layout.getWidth() + "x" + layout.getHeight()
-                    + " subItems=" + countActionBarMenuSubItems(layout)
-                    + " realLoc=" + realLoc[0] + "," + realLoc[1]
-                    + " padding=" + layout.getPaddingTop() + "/" + layout.getPaddingBottom());
             }
         });
 
@@ -1216,10 +1174,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         int yBeforeClamp = y;
         y = org.telegram.messenger.Utilities.clamp(y, maxY, minY);
 
-        PotokDebugLog.log("FEED_MENU_DIAG", "позиционирование: anchorLoc=" + location[0] + "," + location[1]
-            + " anchorH=" + anchor.getHeight() + " yBeforeClamp=" + yBeforeClamp + " minY=" + minY + " maxY=" + maxY
-            + " yAfterClamp=" + y + " displaySize=" + AndroidUtilities.displaySize.x + "x" + AndroidUtilities.displaySize.y
-            + " statusBar=" + AndroidUtilities.statusBarHeight + " navBar=" + AndroidUtilities.navigationBarHeight);
 
         threeDotsMenuWindow.showAtLocation(anchor, android.view.Gravity.LEFT | android.view.Gravity.TOP, x, y);
         ActionBarPopupWindow.startAnimation(layout);
@@ -1280,8 +1234,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                 }
             }
             if (error != null || !(response instanceof TLRPC.messages_Messages)) {
-                PotokDebugLog.log("PotokFeedLogo", "loadHistory: ОШИБКА для канала id=" + channel.id + " (" + channel.title + ") error="
-                        + (error != null ? (error.code + " " + error.text) : "response не messages_Messages: " + response));
                 return;
             }
             TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
@@ -1985,9 +1937,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                 if (w != lastLoggedW || h != lastLoggedH) {
                     lastLoggedW = w;
                     lastLoggedH = h;
-                    PotokDebugLog.d("ROUNDVID_CROP", "getOutline size changed w=" + w + " h=" + h
-                        + " scaleX=" + view.getScaleX() + " scaleY=" + view.getScaleY()
-                        + " square=" + (w == h));
                 }
                 outline.setOval(0, 0, w, h);
             }
@@ -2023,9 +1972,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                     lastH = h;
                     int containerW = roundVideoPlayerContainer != null ? roundVideoPlayerContainer.getMeasuredWidth() : -1;
                     int containerH = roundVideoPlayerContainer != null ? roundVideoPlayerContainer.getMeasuredHeight() : -1;
-                    PotokDebugLog.d("ROUNDVID_CROP", "textureView real layout w=" + w + " h=" + h
-                        + " containerW=" + containerW + " containerH=" + containerH
-                        + " gapW=" + (containerW - w) + " gapH=" + (containerH - h));
                     // ⚠️ ДИАГНОСТИКА (ROUNDVID_CROP, самый глубокий уровень): читаем
                     // (не переустанавливаем!) transform matrix текущего буфера, если он
                     // уже доступен — покажет реальное растяжение/обрезку кадра декодера
@@ -2036,10 +1982,8 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                             if (st != null) {
                                 float[] m = new float[16];
                                 st.getTransformMatrix(m);
-                                PotokDebugLog.d("ROUNDVID_CROP", "surfaceTexture matrix=" + java.util.Arrays.toString(m));
                             }
                         } catch (Throwable t) {
-                            PotokDebugLog.d("ROUNDVID_CROP", "surfaceTexture matrix read failed: " + t);
                         }
                     }
                 }
@@ -2138,13 +2082,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                 if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
                     int[] locOnScreen = new int[2];
                     v.getLocationOnScreen(locOnScreen);
-                    PotokDebugLog.d("ROUNDVID_SEEK", "onTouch ACTION_DOWN ENTRY"
-                        + " rawX=" + event.getRawX() + " rawY=" + event.getRawY()
-                        + " localX=" + event.getX() + " localY=" + event.getY()
-                        + " viewScreenX=" + locOnScreen[0] + " viewScreenY=" + locOnScreen[1]
-                        + " viewW=" + v.getWidth() + " viewH=" + v.getHeight()
-                        + " scaleX=" + v.getScaleX() + " scaleY=" + v.getScaleY()
-                        + " roundVideoActiveCell=" + (roundVideoActiveCell != null));
                 }
                 if (roundVideoActiveCell == null) return false;
                 // ⚠️ ФИКС "тап открывает через раз": источник MessageObject — сама
@@ -2195,13 +2132,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                         dragging = paused && insideSeekRing;
                         // ⚠️ ДИАГНОСТИКА (ROUNDVID_SEEK): все значения, от которых
                         // зависит решение блокировать перехват шторкой или нет.
-                        PotokDebugLog.d("ROUNDVID_SEEK", "ACTION_DOWN decision"
-                            + " dist=" + dist + " ringZoneWidth=" + ringZoneWidth
-                            + " paused=" + paused + " insideSeekRing=" + insideSeekRing
-                            + " dragging=" + dragging
-                            + " roundVideoOpened=" + roundVideoActiveCell.isRoundVideoOpened()
-                            + " isPlayingMessage=" + MediaController.getInstance().isPlayingMessage(mo)
-                            + " isMessagePaused=" + MediaController.getInstance().isMessagePaused());
                         // ⚠️ ФИКС "шторка иногда всё равно перехватывает": раньше
                         // requestDisallowInterceptTouchEvent(true) вызывался ТОЛЬКО
                         // если dragging уже true (палец точно попал в узкую
@@ -2225,8 +2155,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                             // цепочка parent'ов реально та, что мы предполагаем
                             // (fragmentView -> containerView -> ActionBarLayout), а не
                             // что-то ещё встряло посередине.
-                            PotokDebugLog.d("ROUNDVID_SEEK", "requestDisallowInterceptTouchEvent(true) called on "
-                                + v.getParent().getClass().getSimpleName());
                             v.getParent().requestDisallowInterceptTouchEvent(true);
                         } else {
                             // ⚠️ ДИАГНОСТИКА: если paused=false на ACTION_DOWN, мы
@@ -2234,7 +2162,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                             // тапа play/pause, но если окажется, что в момент бага
                             // paused почему-то false, хотя пользователь визуально видит
                             // паузу — вот где это будет видно.
-                            PotokDebugLog.d("ROUNDVID_SEEK", "requestDisallowInterceptTouchEvent NOT called (paused=" + paused + ")");
                         }
                         return true; // сами решаем на UP — тап это или нет
                     case MotionEvent.ACTION_MOVE:
@@ -2244,8 +2171,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                             // именно в такие моменты, лог покажет где палец находился
                             // относительно круга, когда его "отпустили" на волю других
                             // перехватчиков.
-                            PotokDebugLog.d("ROUNDVID_SEEK", "ACTION_MOVE ignored (dragging=false)"
-                                + " localX=" + event.getX() + " localY=" + event.getY());
                             return true;
                         }
                         double angleDeg = Math.toDegrees(Math.atan2(dy, dx)) + 90;
@@ -2493,16 +2418,6 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
             TLRPC.Document doc = playing.getDocument();
             int videoAttrW = doc != null ? org.telegram.messenger.MessageObject.getVideoWidth(doc) : 0;
             int videoAttrH = doc != null ? org.telegram.messenger.MessageObject.getVideoHeight(doc) : 0;
-            PotokDebugLog.d("ROUNDVID_CROP", "setTextureView(true) new messageId=" + playing.getId()
-                + " videoAttrW=" + videoAttrW + " videoAttrH=" + videoAttrH
-                + " containerMeasuredW=" + roundVideoPlayerContainer.getMeasuredWidth()
-                + " containerMeasuredH=" + roundVideoPlayerContainer.getMeasuredHeight()
-                + " containerW=" + roundVideoPlayerContainer.getWidth()
-                + " containerH=" + roundVideoPlayerContainer.getHeight()
-                + " aspectFrameW=" + roundVideoAspectRatioFrameLayout.getWidth()
-                + " aspectFrameH=" + roundVideoAspectRatioFrameLayout.getHeight()
-                + " aspectFrameMeasuredW=" + roundVideoAspectRatioFrameLayout.getMeasuredWidth()
-                + " aspectFrameMeasuredH=" + roundVideoAspectRatioFrameLayout.getMeasuredHeight());
             MediaController.getInstance().setTextureView(roundVideoTextureView, roundVideoAspectRatioFrameLayout, roundVideoPlayerContainer, true);
             roundVideoTextureRegisteredForMessageId = playing.getId();
 
@@ -2528,18 +2443,9 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                             android.graphics.SurfaceTexture st = roundVideoTextureView.getSurfaceTexture();
                             float[] m = st != null ? new float[16] : null;
                             if (st != null) st.getTransformMatrix(m);
-                            PotokDebugLog.d("ROUNDVID_CROP", "delayed(" + delayMs + "ms) matrix check messageId=" + loggedMessageId
-                                + " outlineW=" + outlineW + " outlineH=" + outlineH
-                                + " textureViewW=" + tvW + " textureViewH=" + tvH
-                                + " matrix=" + (m == null ? "null(surfaceTexture null)" : java.util.Arrays.toString(m)));
                         } catch (Throwable t) {
-                            PotokDebugLog.d("ROUNDVID_CROP", "delayed(" + delayMs + "ms) matrix read failed messageId=" + loggedMessageId + ": " + t);
                         }
                     } else {
-                        PotokDebugLog.d("ROUNDVID_CROP", "delayed(" + delayMs + "ms) matrix check messageId=" + loggedMessageId
-                            + " outlineW=" + outlineW + " outlineH=" + outlineH
-                            + " textureViewW=" + tvW + " textureViewH=" + tvH
-                            + " surfaceNotAvailableYet=true");
                     }
                 }, delayMs);
             }

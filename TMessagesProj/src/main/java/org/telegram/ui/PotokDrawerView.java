@@ -140,7 +140,6 @@ public class PotokDrawerView extends FrameLayout implements NotificationCenter.N
         if (topInset != lastAppliedTopInset && contentRef != null) {
             lastAppliedTopInset = topInset;
             contentRef.setPadding(0, topInset, 0, 0);
-            PotokDebugLog.log(LOG_TAG, "onMeasure: topInset=" + topInset + "px (применён к content, не к scrollView)");
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
@@ -148,7 +147,6 @@ public class PotokDrawerView extends FrameLayout implements NotificationCenter.N
     public PotokDrawerView(Context context, BaseFragment fragment) {
         super(context);
         this.parentFragment = fragment;
-        PotokDebugLog.log(LOG_TAG, "Конструктор начат, t=0ms");
 
         bodyBackgroundPaint.setColor(Theme.getColor(Theme.key_chats_menuBackground));
         themeUpdaters.add(() -> {
@@ -165,9 +163,6 @@ public class PotokDrawerView extends FrameLayout implements NotificationCenter.N
         // актуальные данные аккаунта локально — без ожидания инициализации MessagesController.
         TLRPC.User user = UserConfig.getInstance(UserConfig.selectedAccount).getCurrentUser();
 
-        PotokDebugLog.log(LOG_TAG, "user=null? " + (user == null)
-                + (user != null ? (", hasPhoto=" + (user.photo != null
-                    && !(user.photo instanceof TLRPC.TL_userProfilePhotoEmpty))) : ""));
 
         // Header — квадратная область 1:1 на всю ширину шторки.
         FrameLayout header = new FrameLayout(context) {
@@ -204,8 +199,6 @@ public class PotokDrawerView extends FrameLayout implements NotificationCenter.N
         avatarView.getImageReceiver().setRoundRadius(0);
         avatarView.getImageReceiver().setDelegate((imageReceiver, set, thumb, memCache) -> {
             long elapsed = System.currentTimeMillis() - createdAtMs;
-            PotokDebugLog.log(LOG_TAG, "Фото: set=" + set + ", thumb=" + thumb
-                    + ", memCache=" + memCache + ", t=+" + elapsed + "ms");
         });
         header.addView(avatarView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         // Тап по фото в шапке — открыть его на весь экран (как обычный просмотр аватарки).
@@ -261,7 +254,6 @@ public class PotokDrawerView extends FrameLayout implements NotificationCenter.N
         // Кнопки темы и избранного — верх квадрата, справа.
         themeToggleButton = createHeaderIconButton(context, R.drawable.menu_night_mode_24);
         themeToggleButton.setOnClickListener(v -> {
-            PotokDebugLog.log(LOG_TAG, "Клик: тема");
             if (listener != null) listener.onItemClick(ID_THEME_TOGGLE);
         });
         header.addView(themeToggleButton, LayoutHelper.createFrame(40, 40, Gravity.TOP | Gravity.RIGHT, 0, 12, 12, 0));
@@ -269,7 +261,6 @@ public class PotokDrawerView extends FrameLayout implements NotificationCenter.N
         View favoritesButton = createHeaderIconButton(context, R.drawable.msg_saved);
         favoritesButton.setOnClickListener(v -> {
             long elapsed = System.currentTimeMillis() - createdAtMs;
-            PotokDebugLog.log(LOG_TAG, "Клик: избранное (закладка), t=+" + elapsed + "ms");
             if (listener != null) listener.onItemClick(ID_SAVED);
         });
         header.addView(favoritesButton, LayoutHelper.createFrame(40, 40, Gravity.TOP | Gravity.RIGHT, 0, 60, 12, 0));
@@ -314,7 +305,6 @@ public class PotokDrawerView extends FrameLayout implements NotificationCenter.N
         FrameLayout accountToggleTouchArea = new FrameLayout(context);
         accountToggleTouchArea.setBackground(Theme.createSelectorDrawable(0x26ffffff, 2));
         accountToggleTouchArea.setOnClickListener(v -> {
-            PotokDebugLog.log(LOG_TAG, "Клик: зона имени/номера/шеврона, t=+" + (System.currentTimeMillis() - createdAtMs) + "ms");
             if (listener != null) listener.onItemClick(ID_SWITCH_ACCOUNT);
         });
         header.addView(accountToggleTouchArea, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 64, Gravity.LEFT | Gravity.BOTTOM));
@@ -354,13 +344,11 @@ public class PotokDrawerView extends FrameLayout implements NotificationCenter.N
         scrollView.addView(content);
         addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-        PotokDebugLog.log(LOG_TAG, "Конструктор завершён, t=+" + (System.currentTimeMillis() - createdAtMs) + "ms");
     }
 
     private View createMenuItem(Context context, int id, int iconRes, String title) {
         View item = createSimpleRow(context, iconRes, title);
         item.setOnClickListener(v -> {
-            PotokDebugLog.log(LOG_TAG, "Клик: \"" + title + "\" (id=" + id + ")");
             if (listener != null) listener.onItemClick(id);
         });
         ImageView icon = (ImageView) ((FrameLayout) item).getChildAt(0);
@@ -405,7 +393,6 @@ public class PotokDrawerView extends FrameLayout implements NotificationCenter.N
     }
 
     public void setAccountsContent(java.util.List<View> accountRows, View addAccountRow) {
-        PotokDebugLog.log(LOG_TAG, "setAccountsContent: " + accountRows.size() + " аккаунт(ов)");
         accountsContainer.removeAllViews();
         for (View row : accountRows) {
             forceLightTextColor(row);
@@ -487,7 +474,6 @@ public class PotokDrawerView extends FrameLayout implements NotificationCenter.N
             accountsHeightAnimator.start();
             accountsContainer.animate().alpha(0f).setDuration(160).start();
         }
-        PotokDebugLog.log(LOG_TAG, "toggleAccountsList: " + (accountsExpanded ? "развёрнут" : "свёрнут"));
     }
 
     // Фикс "серого квадрата": вызывается при каждом открытии шторки — подтягивает актуальные
@@ -509,7 +495,6 @@ public class PotokDrawerView extends FrameLayout implements NotificationCenter.N
         if (hasPhoto && avatarView != null && !avatarView.getImageReceiver().hasBitmapImage()) {
             AvatarDrawable avatarDrawable = new AvatarDrawable(user);
             avatarView.getImageReceiver().setForUserOrChat(user, avatarDrawable, null, true, 0, true);
-            PotokDebugLog.log(LOG_TAG, "refreshHeaderData: фото подставлено при открытии, t=+" + (System.currentTimeMillis() - createdAtMs) + "ms");
         }
     }
 
@@ -520,7 +505,6 @@ public class PotokDrawerView extends FrameLayout implements NotificationCenter.N
             updater.run();
         }
         invalidate();
-        PotokDebugLog.log(LOG_TAG, "applyTheme: цвета шторки обновлены (" + themeUpdaters.size() + " элементов)");
     }
 
     @Override

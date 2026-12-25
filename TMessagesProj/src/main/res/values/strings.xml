@@ -10955,4 +10955,6 @@
     <string name="PotokTranslateUnsupported">This language is not supported yet</string>
     <string name="PotokTranslateSameLanguage">The post is already in this language</string>
     <string name="PotokTranslateFailed">Could not translate. Check your connection</string>
+    <string name="PotokAiLimit">Daily AI translation limit reached, using the regular translation</string>
+    <string name="PotokAiMark">AI</string>
 </resources>

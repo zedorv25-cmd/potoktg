@@ -138,4 +138,6 @@
     <string name="PotokTranslateUnsupported">Bu til hozircha qoʻllab-quvvatlanmaydi</string>
     <string name="PotokTranslateSameLanguage">Post allaqachon shu tilda</string>
     <string name="PotokTranslateFailed">Tarjima qilib boʻlmadi. Aloqani tekshiring</string>
+    <string name="PotokAiLimit">Kunlik AI tarjima limiti tugadi, oddiy tarjima ishlatiladi</string>
+    <string name="PotokAiMark">AI</string>
 </resources>

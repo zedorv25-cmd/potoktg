@@ -709,7 +709,6 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             }
             sendByEnterRow = rowCount++;
             potokCameraChoiceRow = rowCount++;
-            potokTranslateRow = rowCount++;
             distanceRow = rowCount++;
             otherSectionRow = rowCount++;
         } else {

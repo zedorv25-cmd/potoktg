@@ -61,6 +61,30 @@ public class PotokReactionsRow extends ViewGroup {
         setVisibility(getChildCount() > 0 ? VISIBLE : GONE);
     }
 
+    /** Реакция из меню поста. */
+    public void react(String emoticon) {
+        if (message == null || sending) return;
+        for (int i = 0; i < getChildCount(); i++) {
+            Pill pill = (Pill) getChildAt(i);
+            if (pill.count.reaction instanceof TLRPC.TL_reactionEmoji && emoticon.equals(((TLRPC.TL_reactionEmoji) pill.count.reaction).emoticon)) {
+                toggle(pill);
+                return;
+            }
+        }
+        if (message.messageOwner.reactions == null) {
+            message.messageOwner.reactions = new TLRPC.TL_messageReactions();
+        }
+        TLRPC.TL_reactionEmoji reaction = new TLRPC.TL_reactionEmoji();
+        reaction.emoticon = emoticon;
+        TLRPC.TL_reactionCount count = new TLRPC.TL_reactionCount();
+        count.reaction = reaction;
+        message.messageOwner.reactions.results.add(count);
+        Pill pill = new Pill(getContext(), count);
+        addView(pill);
+        setVisibility(VISIBLE);
+        post(() -> toggle(pill));
+    }
+
     private void refresh() {
         for (int i = 0; i < getChildCount(); i++) {
             ((Pill) getChildAt(i)).update();

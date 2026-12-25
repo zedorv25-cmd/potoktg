@@ -44,7 +44,6 @@ public final class PotokMessageTools {
         TLRPC.TL_messages_composeMessageWithAI req = new TLRPC.TL_messages_composeMessageWithAI();
         req.text = text;
         req.translate_to_lang = language(to);
-        req.flags |= 2;
         return ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (response instanceof TLRPC.TL_composedMessageWithAI) {
                 result.done(((TLRPC.TL_composedMessageWithAI) response).result_text, true);

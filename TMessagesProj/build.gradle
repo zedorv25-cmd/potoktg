@@ -206,7 +206,8 @@ android {
 
         release {
             jniDebuggable false
-            minifyEnabled true
+            // R8 один раз запускается в TMessagesProj_App: переименование в библиотеке ломает ссылки из приложения
+            minifyEnabled false
             shrinkResources false
             multiDexEnabled true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), '../TMessagesProj/proguard-rules.pro'

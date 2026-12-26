@@ -23,6 +23,71 @@ public class PotokRecommendations {
     public static class Rec {
         public TLRPC.Chat chat;
         public MessageObject message;
+        int order;
+    }
+
+    // Местные новости: только для номеров +998. Список меняется в docs/news.json без новой сборки.
+    private static final String NEWS_URL = "https://zedorv25-cmd.github.io/potoktg/news.json";
+    private static final String[] NEWS_DEFAULT = {"gazetauz", "spotuz", "podrobno", "nova24uz", "RepostUz"};
+    private static final ArrayList<Rec> news = new ArrayList<>();
+    private static int newsAccount = -1;
+    private static long newsLoadedAt;
+
+    /** Новостные каналы в порядке списка, без подписок и скрытых. */
+    public static ArrayList<Rec> getNews(int account) {
+        ArrayList<Rec> result = new ArrayList<>();
+        if (account != newsAccount) return result;
+        Set<String> hidden = prefs().getStringSet("hidden", new HashSet<>());
+        for (Rec rec : news) {
+            TLRPC.Chat chat = MessagesController.getInstance(account).getChat(rec.chat.id);
+            if (!hidden.contains(String.valueOf(rec.chat.id)) && ChatObject.isNotInChat(chat != null ? chat : rec.chat)) result.add(rec);
+        }
+        java.util.Collections.sort(result, (a, b) -> a.order - b.order);
+        return result;
+    }
+
+    public static void loadNews(int account, Runnable onUpdate) {
+        TLRPC.User me = org.telegram.messenger.UserConfig.getInstance(account).getCurrentUser();
+        if (me == null || me.phone == null || !me.phone.startsWith("998")) return;
+        if (account == newsAccount && System.currentTimeMillis() - newsLoadedAt < TTL) return;
+        if (account != newsAccount) news.clear();
+        newsAccount = account;
+        newsLoadedAt = System.currentTimeMillis();
+        org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+            ArrayList<String> names = fetchNewsList();
+            AndroidUtilities.runOnUIThread(() -> {
+                if (account != newsAccount) return;
+                for (int i = 0; i < names.size(); i++) {
+                    final int order = i;
+                    final String name = names.get(i);
+                    AndroidUtilities.runOnUIThread(() -> MessagesController.getInstance(account).getUserNameResolver().resolve(name, peerId -> {
+                        if (peerId == null || account != newsAccount) return;
+                        TLRPC.Chat chat = MessagesController.getInstance(account).getChat(Math.abs(peerId));
+                        if (chat != null && ChatObject.isChannel(chat) && ChatObject.isNotInChat(chat)) {
+                            loadPost(account, chat, onUpdate, news, order);
+                        }
+                    }), i * 400L);
+                }
+            });
+        });
+    }
+
+    private static ArrayList<String> fetchNewsList() {
+        ArrayList<String> names = new ArrayList<>();
+        try {
+            java.net.URLConnection connection = new java.net.URL(NEWS_URL).openConnection();
+            connection.setConnectTimeout(5000);
+            connection.setReadTimeout(5000);
+            try (java.io.InputStream in = connection.getInputStream();
+                 java.util.Scanner scanner = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A")) {
+                org.json.JSONArray array = new org.json.JSONObject(scanner.next()).getJSONArray("channels");
+                for (int i = 0; i < Math.min(array.length(), 10); i++) names.add(array.getString(i));
+            }
+        } catch (Exception e) {
+            org.telegram.messenger.FileLog.e(e);
+        }
+        if (names.isEmpty()) java.util.Collections.addAll(names, NEWS_DEFAULT);
+        return names;
     }
 
     private static final long TTL = 3 * 60 * 60 * 1000L;
@@ -127,17 +192,17 @@ public class PotokRecommendations {
         cache.clear();
         int delay = 0;
         for (TLRPC.Chat chat : found.values()) {
-            AndroidUtilities.runOnUIThread(() -> loadPost(account, chat, onUpdate), delay);
+            AndroidUtilities.runOnUIThread(() -> loadPost(account, chat, onUpdate, cache, -1), delay);
             delay += 400;
         }
     }
 
-    private static void loadPost(int account, TLRPC.Chat chat, Runnable onUpdate) {
+    private static void loadPost(int account, TLRPC.Chat chat, Runnable onUpdate, ArrayList<Rec> target, int newsOrder) {
         TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
         req.peer = MessagesController.getInputPeer(chat);
         req.limit = 20;
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (!(response instanceof TLRPC.messages_Messages) || account != cacheAccount) return;
+            if (!(response instanceof TLRPC.messages_Messages) || account != (newsOrder < 0 ? cacheAccount : newsAccount)) return;
             TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
             MessagesController.getInstance(account).putUsers(res.users, false);
             MessagesController.getInstance(account).putChats(res.chats, false);
@@ -165,12 +230,18 @@ public class PotokRecommendations {
                     bestScore = score;
                     best = m;
                 }
+                // у новостей берём самый свежий пост, а не самый «обсуждаемый»
+                if (newsOrder >= 0 && best != null) break;
             }
             if (best == null) return;
             Rec rec = new Rec();
             rec.chat = chat;
             rec.message = new MessageObject(account, best, false, true);
-            cache.add(rec);
+            rec.order = newsOrder;
+            for (int i = target.size() - 1; i >= 0; i--) {
+                if (target.get(i).chat.id == chat.id) target.remove(i);
+            }
+            target.add(rec);
             onUpdate.run();
         }));
     }

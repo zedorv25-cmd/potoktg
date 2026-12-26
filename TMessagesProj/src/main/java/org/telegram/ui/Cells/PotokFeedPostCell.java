@@ -774,7 +774,7 @@ public class PotokFeedPostCell extends LinearLayout {
         headerRow.addView(menuButton, LayoutHelper.createLinear(40, 40, Gravity.CENTER_VERTICAL));
 
         // --- Текст ---
-        textView = new TextView(context);
+        textView = new org.telegram.ui.Components.AnimatedEmojiSpan.TextViewEmojis(context);
         textView.setTextSize(org.telegram.messenger.SharedConfig.fontSize);
         textView.setTextColor(Theme.getColor(Theme.key_chat_messageTextIn, resourcesProvider));
         textView.setLinkTextColor(Theme.getColor(Theme.key_chat_messageLinkIn, resourcesProvider));
@@ -2898,7 +2898,7 @@ public class PotokFeedPostCell extends LinearLayout {
         int idx = 0;
         final boolean noForwards = currentChannel != null && org.telegram.messenger.MessagesController.getInstance(currentMessage.currentAccount).isChatNoForwards(currentChannel);
 
-        layout.addView(createReactionsStrip(), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        layout.addView(createReactionsStrip(anchor), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
         addMenuItem(layout, org.telegram.messenger.R.string.PotokReply, org.telegram.messenger.R.drawable.menu_reply, () -> {
             if (commentsRow.getVisibility() == VISIBLE) openComments(); else openPostInChannel();
         });
@@ -3193,36 +3193,132 @@ public class PotokFeedPostCell extends LinearLayout {
         });
     }
 
-    // до 6 реакций: сначала те, что уже есть у поста, потом обычные
-    private View createReactionsStrip() {
-        java.util.LinkedHashSet<String> emojis = new java.util.LinkedHashSet<>();
+    // все реакции, разрешённые в канале; пока данные канала не загружены, только те, что уже есть у поста
+    private java.util.ArrayList<TLRPC.Reaction> availableReactions(TLRPC.ChatFull full) {
+        java.util.ArrayList<TLRPC.Reaction> list = new java.util.ArrayList<>();
         TLRPC.TL_messageReactions reactions = currentMessage.messageOwner.reactions;
         if (reactions != null) {
             for (TLRPC.ReactionCount c : reactions.results) {
-                if (c.reaction instanceof TLRPC.TL_reactionEmoji && emojis.size() < 6) {
-                    emojis.add(((TLRPC.TL_reactionEmoji) c.reaction).emoticon);
-                }
+                addReaction(list, c.reaction);
             }
         }
-        for (String e : new String[]{"\uD83D\uDC4D", "\u2764", "\uD83D\uDD25", "\uD83D\uDC4F", "\uD83D\uDE01", "\uD83D\uDC4E"}) {
-            if (emojis.size() < 6) emojis.add(e);
+        if (full != null && full.available_reactions instanceof TLRPC.TL_chatReactionsSome) {
+            for (TLRPC.Reaction r : ((TLRPC.TL_chatReactionsSome) full.available_reactions).reactions) {
+                addReaction(list, r);
+            }
+        } else if (full != null && full.available_reactions instanceof TLRPC.TL_chatReactionsAll) {
+            for (TLRPC.TL_availableReaction a : org.telegram.messenger.MediaDataController.getInstance(currentMessage.currentAccount).getEnabledReactionsList()) {
+                TLRPC.TL_reactionEmoji r = new TLRPC.TL_reactionEmoji();
+                r.emoticon = a.reaction;
+                addReaction(list, r);
+            }
         }
+        return list;
+    }
+
+    // платную (звезда) и повторы не добавляем
+    private static void addReaction(java.util.ArrayList<TLRPC.Reaction> list, TLRPC.Reaction r) {
+        if (!(r instanceof TLRPC.TL_reactionEmoji) && !(r instanceof TLRPC.TL_reactionCustomEmoji)) return;
+        for (TLRPC.Reaction other : list) {
+            if (org.telegram.ui.Components.PotokReactionsRow.same(other, r)) return;
+        }
+        list.add(r);
+    }
+
+    private TLRPC.ChatFull channelFull() {
+        return org.telegram.messenger.MessagesController.getInstance(currentMessage.currentAccount).getChatFull(-currentMessage.getDialogId());
+    }
+
+    private View createReactionView(TLRPC.Reaction reaction) {
+        View view;
+        if (reaction instanceof TLRPC.TL_reactionCustomEmoji) {
+            ReactionEmojiView custom = new ReactionEmojiView(getContext());
+            custom.setDocumentId(((TLRPC.TL_reactionCustomEmoji) reaction).document_id);
+            android.widget.FrameLayout box = new android.widget.FrameLayout(getContext());
+            box.addView(custom, LayoutHelper.createFrame(26, 26, Gravity.CENTER));
+            view = box;
+        } else {
+            TextView text = new TextView(getContext());
+            text.setTextSize(22);
+            text.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            text.setGravity(Gravity.CENTER);
+            text.setText(org.telegram.messenger.Emoji.replaceEmoji(((TLRPC.TL_reactionEmoji) reaction).emoticon, text.getPaint().getFontMetricsInt(), false));
+            view = text;
+        }
+        view.setOnClickListener(v -> {
+            if (postMenuWindow != null) postMenuWindow.dismiss();
+            reactionsRow.react(reaction);
+        });
+        return view;
+    }
+
+    // один ряд: до 6 реакций и стрелка «все»
+    private View createReactionsStrip(View anchor) {
+        TLRPC.ChatFull full = channelFull();
+        if (full == null) {
+            org.telegram.messenger.MessagesController.getInstance(currentMessage.currentAccount).loadFullChat(-currentMessage.getDialogId(), 0, true);
+        }
+        java.util.ArrayList<TLRPC.Reaction> list = availableReactions(full);
         LinearLayout strip = new LinearLayout(getContext());
         strip.setOrientation(LinearLayout.HORIZONTAL);
         strip.setPadding(dp(6), 0, dp(6), 0);
-        for (String emoji : emojis) {
-            TextView view = new TextView(getContext());
-            view.setTextSize(22);
-            view.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            view.setGravity(Gravity.CENTER);
-            view.setText(org.telegram.messenger.Emoji.replaceEmoji(emoji, view.getPaint().getFontMetricsInt(), false));
-            view.setOnClickListener(v -> {
-                if (postMenuWindow != null) postMenuWindow.dismiss();
-                reactionsRow.react(emoji);
-            });
-            strip.addView(view, LayoutHelper.createLinear(38, 48));
+        for (int i = 0; i < Math.min(6, list.size()); i++) {
+            strip.addView(createReactionView(list.get(i)), LayoutHelper.createLinear(38, 48));
         }
+        ImageView more = new ImageView(getContext());
+        more.setScaleType(ImageView.ScaleType.CENTER);
+        more.setImageResource(org.telegram.messenger.R.drawable.arrow_more);
+        more.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        more.setOnClickListener(v -> {
+            if (postMenuWindow != null) postMenuWindow.dismiss();
+            showAllReactions(anchor, currentMessage, 0);
+        });
+        strip.addView(more, LayoutHelper.createLinear(38, 48));
         return strip;
+    }
+
+    private void showAllReactions(View anchor, MessageObject target, int attempt) {
+        // карточку могли переиспользовать под другой пост или убрать с экрана
+        if (currentMessage != target || !anchor.isAttachedToWindow()) return;
+        TLRPC.ChatFull full = channelFull();
+        if (full == null && attempt < 10) {
+            postDelayed(() -> showAllReactions(anchor, target, attempt + 1), 300);
+            return;
+        }
+        java.util.ArrayList<TLRPC.Reaction> list = availableReactions(full);
+        if (list.isEmpty()) return;
+
+        android.widget.GridLayout grid = new android.widget.GridLayout(getContext());
+        grid.setColumnCount(7);
+        grid.setPadding(dp(6), dp(6), dp(6), dp(6));
+        for (TLRPC.Reaction r : list) {
+            android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams();
+            lp.width = dp(40);
+            lp.height = dp(44);
+            grid.addView(createReactionView(r), lp);
+        }
+        ActionBarPopupWindow.ActionBarPopupWindowLayout layout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), org.telegram.messenger.R.drawable.popup_fixed_alert4, null);
+        layout.setBackgroundColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground));
+        layout.addView(grid);
+
+        postMenuWindow = new ActionBarPopupWindow(layout, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
+        postMenuWindow.setOutsideTouchable(true);
+        postMenuWindow.setFocusable(true);
+        postMenuWindow.setClippingEnabled(true);
+        postMenuWindow.setAnimationStyle(org.telegram.messenger.R.style.PopupAnimation);
+        postMenuWindow.setOnDismissListener(() -> postMenuWindow = null);
+        layout.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED),
+            android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED)
+        );
+        int height = Math.min(layout.getMeasuredHeight(), dp(320));
+        postMenuWindow.setHeight(height);
+        int[] location = new int[2];
+        anchor.getLocationInWindow(location);
+        int x = Math.max(dp(8), (AndroidUtilities.displaySize.x - layout.getMeasuredWidth()) / 2);
+        int y = Math.max(dp(40), Math.min(location[1] + dp(8), AndroidUtilities.displaySize.y - height));
+        postMenuWindow.showAtLocation(anchor, android.view.Gravity.LEFT | android.view.Gravity.TOP, x, y);
+        ActionBarPopupWindow.startAnimation(layout);
     }
 
     private void showCopyFragment(CharSequence text) {

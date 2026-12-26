@@ -339,6 +339,31 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         }
     }
 
+    /** Курсивное слово с градиентом от голубого к фиолетовому. */
+    private static class GradientWordSpan extends android.text.style.ReplacementSpan {
+        private android.graphics.Paint wordPaint(android.graphics.Paint base) {
+            android.graphics.Paint p = new android.graphics.Paint(base);
+            p.setTypeface(org.telegram.messenger.AndroidUtilities.bold());
+            p.setTextSkewX(-0.22f);
+            return p;
+        }
+
+        @Override
+        public int getSize(android.graphics.Paint paint, CharSequence text, int start, int end, android.graphics.Paint.FontMetricsInt fm) {
+            if (fm != null) paint.getFontMetricsInt(fm);
+            // запас на наклон последней буквы
+            return (int) Math.ceil(wordPaint(paint).measureText(text, start, end) + paint.getTextSize() * 0.22f);
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas canvas, CharSequence text, int start, int end, float x, int top, int y, int bottom, android.graphics.Paint paint) {
+            android.graphics.Paint p = wordPaint(paint);
+            p.setShader(new android.graphics.LinearGradient(x, 0, x + p.measureText(text, start, end), 0,
+                    0xff29b6f6, 0xffa855f7, android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawText(text, start, end, x, y, p);
+        }
+    }
+
     private void setupActionBar(Context context) {
         if (actionBar == null) {
             return;
@@ -348,7 +373,10 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         // нужно: у ActionBar.titleTextView уже стоит AndroidUtilities.bold() по
         // умолчанию (см. ActionBar.java) — тот же жирный шрифт, что использует сам
         // Telegram, так что внешний вид уже совпадает с референсом без доп. правок.
-        actionBar.setTitle("typefeed");
+        String feedWord = org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokTabFeed).toUpperCase();
+        android.text.SpannableString title = new android.text.SpannableString("typefeed " + feedWord);
+        title.setSpan(new GradientWordSpan(), title.length() - feedWord.length(), title.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        actionBar.setTitle(title);
         // Кастомный шрифт ТОЛЬКО для этого заголовка — по референсу пользователя
         // (округлый геометричный жирный шрифт, визуально не похожий на стандартный
         // AndroidUtilities.bold(), который использует весь остальной интерфейс).
@@ -1414,13 +1442,27 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         }
         org.telegram.ui.Components.PotokRecommendations.load(currentAccount, sources, this::scheduleRebuild);
         ArrayList<org.telegram.ui.Components.PotokRecommendations.Rec> recs = org.telegram.ui.Components.PotokRecommendations.get(currentAccount);
+        org.telegram.ui.Components.PotokRecommendations.loadNews(currentAccount, this::scheduleRebuild);
+        ArrayList<org.telegram.ui.Components.PotokRecommendations.Rec> news = org.telegram.ui.Components.PotokRecommendations.getNews(currentAccount);
+        // новостной канал не должен повторяться в карточке «по интересам»
+        for (int i = recs.size() - 1; i >= 0; i--) {
+            for (org.telegram.ui.Components.PotokRecommendations.Rec n : news) {
+                if (recs.get(i).chat.id == n.chat.id) {
+                    recs.remove(i);
+                    break;
+                }
+            }
+        }
+        int perBlock = news.isEmpty() ? 2 : 1;
         int position = 10;
-        for (int i = 0; i + 1 < recs.size() && position <= items.size(); i += 2) {
-            FeedItem block = new FeedItem();
-            block.recs = new ArrayList<>(recs.subList(i, i + 2));
-            block.blockIndex = i / 2;
-            block.date = postDate(items.get(position - 1));
-            items.add(position, block);
+        for (int block = 0; (block + 1) * perBlock <= recs.size() && position <= items.size(); block++) {
+            FeedItem item = new FeedItem();
+            item.recs = new ArrayList<>(recs.subList(block * perBlock, (block + 1) * perBlock));
+            // вторая карточка: следующий новостной канал по кругу
+            if (!news.isEmpty()) item.recs.add(news.get(block % news.size()));
+            item.blockIndex = block;
+            item.date = postDate(items.get(position - 1));
+            items.add(position, item);
             position += 11;
         }
     }

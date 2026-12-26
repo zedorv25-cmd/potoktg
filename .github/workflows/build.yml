@@ -70,6 +70,12 @@ jobs:
           name: aab-release
           path: TMessagesProj_App/build/outputs/bundle/
 
+      - name: Upload mapping
+        uses: actions/upload-artifact@v4
+        with:
+          name: mapping-release
+          path: TMessagesProj_App/build/outputs/mapping/
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

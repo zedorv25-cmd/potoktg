@@ -1883,6 +1883,17 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
             // messagePlayingDidReset — одноразовое дискретное событие на сессию
             // воспроизведения, гонки внутри одного события быть не может.
             int resetMid = args.length > 0 && args[0] instanceof Integer ? (Integer) args[0] : 0;
+            // трек доиграл или плеер закрыт: возвращаем аудиокарточки в обычный вид
+            if (listView != null) {
+                listView.post(() -> {
+                    for (int i = 0; i < listView.getChildCount(); i++) {
+                        View child = listView.getChildAt(i);
+                        if (child instanceof PotokFeedPostCell) {
+                            ((PotokFeedPostCell) child).refreshAudioPlaybackState();
+                        }
+                    }
+                });
+            }
             // ⚠️ ФИКС "истукан после завершения" (этот заход): в оригинале
             // (ChatActivity.didReceivedNotification, ветка messagePlayingDidReset)
             // НЕТ никакого порога прогресса — просто проверяется, что это

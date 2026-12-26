@@ -3149,7 +3149,10 @@ public class PotokFeedPostCell extends LinearLayout {
         postMenuWindow.setOutsideTouchable(true);
         postMenuWindow.setClippingEnabled(true);
         postMenuWindow.setAnimationStyle(org.telegram.messenger.R.style.PopupAnimation);
-        postMenuWindow.setOnDismissListener(() -> postMenuWindow = null);
+        final ActionBarPopupWindow window = postMenuWindow;
+        window.setOnDismissListener(() -> {
+            if (postMenuWindow == window) postMenuWindow = null;
+        });
 
         layout.measure(
             android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED),
@@ -3196,12 +3199,6 @@ public class PotokFeedPostCell extends LinearLayout {
     // все реакции, разрешённые в канале; пока данные канала не загружены, только те, что уже есть у поста
     private java.util.ArrayList<TLRPC.Reaction> availableReactions(TLRPC.ChatFull full) {
         java.util.ArrayList<TLRPC.Reaction> list = new java.util.ArrayList<>();
-        TLRPC.TL_messageReactions reactions = currentMessage.messageOwner.reactions;
-        if (reactions != null) {
-            for (TLRPC.ReactionCount c : reactions.results) {
-                addReaction(list, c.reaction);
-            }
-        }
         if (full != null && full.available_reactions instanceof TLRPC.TL_chatReactionsSome) {
             for (TLRPC.Reaction r : ((TLRPC.TL_chatReactionsSome) full.available_reactions).reactions) {
                 addReaction(list, r);
@@ -3211,6 +3208,13 @@ public class PotokFeedPostCell extends LinearLayout {
                 TLRPC.TL_reactionEmoji r = new TLRPC.TL_reactionEmoji();
                 r.emoticon = a.reaction;
                 addReaction(list, r);
+            }
+        }
+        // данные канала ещё не пришли или это особая реакция не из списка
+        TLRPC.TL_messageReactions reactions = currentMessage.messageOwner.reactions;
+        if (reactions != null) {
+            for (TLRPC.ReactionCount c : reactions.results) {
+                addReaction(list, c.reaction);
             }
         }
         return list;
@@ -3236,6 +3240,14 @@ public class PotokFeedPostCell extends LinearLayout {
             custom.setDocumentId(((TLRPC.TL_reactionCustomEmoji) reaction).document_id);
             android.widget.FrameLayout box = new android.widget.FrameLayout(getContext());
             box.addView(custom, LayoutHelper.createFrame(26, 26, Gravity.CENTER));
+            view = box;
+        } else if (org.telegram.messenger.MediaDataController.getInstance(currentMessage.currentAccount).getReactionsMap().get(((TLRPC.TL_reactionEmoji) reaction).emoticon) != null) {
+            // та же картинка, что в канале; BackupImageView сам перерисуется после загрузки
+            TLRPC.TL_availableReaction available = org.telegram.messenger.MediaDataController.getInstance(currentMessage.currentAccount).getReactionsMap().get(((TLRPC.TL_reactionEmoji) reaction).emoticon);
+            BackupImageView image = new BackupImageView(getContext());
+            image.setImage(org.telegram.messenger.ImageLocation.getForDocument(available.static_icon), "60_60", "webp", (android.graphics.drawable.Drawable) null, available);
+            android.widget.FrameLayout box = new android.widget.FrameLayout(getContext());
+            box.addView(image, LayoutHelper.createFrame(28, 28, Gravity.CENTER));
             view = box;
         } else {
             TextView text = new TextView(getContext());
@@ -3270,19 +3282,23 @@ public class PotokFeedPostCell extends LinearLayout {
         more.setImageResource(org.telegram.messenger.R.drawable.arrow_more);
         more.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         more.setOnClickListener(v -> {
-            if (postMenuWindow != null) postMenuWindow.dismiss();
-            showAllReactions(anchor, currentMessage, 0);
+            int[] at = new int[2];
+            strip.getLocationOnScreen(at);
+            showAllReactions(anchor, currentMessage, postMenuWindow, at, 0);
         });
         strip.addView(more, LayoutHelper.createLinear(38, 48));
         return strip;
     }
 
-    private void showAllReactions(View anchor, MessageObject target, int attempt) {
+    // разворачиваем на месте ряда: старое меню закрываем только когда сетка готова
+    private void showAllReactions(View anchor, MessageObject target, ActionBarPopupWindow menu, int[] at, int attempt) {
+        // меню уже закрыли, пока ждали данные канала
+        if (menu == null || postMenuWindow != menu) return;
         // карточку могли переиспользовать под другой пост или убрать с экрана
         if (currentMessage != target || !anchor.isAttachedToWindow()) return;
         TLRPC.ChatFull full = channelFull();
         if (full == null && attempt < 10) {
-            postDelayed(() -> showAllReactions(anchor, target, attempt + 1), 300);
+            postDelayed(() -> showAllReactions(anchor, target, menu, at, attempt + 1), 300);
             return;
         }
         java.util.ArrayList<TLRPC.Reaction> list = availableReactions(full);
@@ -3290,33 +3306,42 @@ public class PotokFeedPostCell extends LinearLayout {
 
         android.widget.GridLayout grid = new android.widget.GridLayout(getContext());
         grid.setColumnCount(7);
-        grid.setPadding(dp(6), dp(6), dp(6), dp(6));
+        grid.setPadding(dp(6), 0, dp(6), 0);
         for (TLRPC.Reaction r : list) {
             android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams();
-            lp.width = dp(40);
-            lp.height = dp(44);
+            lp.width = dp(38);
+            lp.height = dp(48);
             grid.addView(createReactionView(r), lp);
         }
         ActionBarPopupWindow.ActionBarPopupWindowLayout layout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), org.telegram.messenger.R.drawable.popup_fixed_alert4, null);
         layout.setBackgroundColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground));
         layout.addView(grid);
+        menu.dismiss(false);
 
         postMenuWindow = new ActionBarPopupWindow(layout, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
         postMenuWindow.setOutsideTouchable(true);
         postMenuWindow.setFocusable(true);
         postMenuWindow.setClippingEnabled(true);
-        postMenuWindow.setAnimationStyle(org.telegram.messenger.R.style.PopupAnimation);
-        postMenuWindow.setOnDismissListener(() -> postMenuWindow = null);
+        postMenuWindow.setAnimationStyle(0);
+        final ActionBarPopupWindow window = postMenuWindow;
+        window.setOnDismissListener(() -> {
+            if (postMenuWindow == window) postMenuWindow = null;
+        });
         layout.measure(
             android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED),
             android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED)
         );
         int height = Math.min(layout.getMeasuredHeight(), dp(320));
         postMenuWindow.setHeight(height);
-        int[] location = new int[2];
-        anchor.getLocationInWindow(location);
-        int x = Math.max(dp(8), (AndroidUtilities.displaySize.x - layout.getMeasuredWidth()) / 2);
-        int y = Math.max(dp(40), Math.min(location[1] + dp(8), AndroidUtilities.displaySize.y - height));
+        // координаты ряда переводим из экранных в координаты окна
+        int[] screen = new int[2];
+        int[] window2 = new int[2];
+        anchor.getLocationOnScreen(screen);
+        anchor.getLocationInWindow(window2);
+        int x = at[0] - (screen[0] - window2[0]) - layout.getPaddingLeft();
+        int y = at[1] - (screen[1] - window2[1]) - layout.getPaddingTop();
+        // если сетке не хватает места снизу, поднимаем её ровно настолько, насколько нужно
+        y = Math.max(dp(40), Math.min(y, AndroidUtilities.displaySize.y - height));
         postMenuWindow.showAtLocation(anchor, android.view.Gravity.LEFT | android.view.Gravity.TOP, x, y);
         ActionBarPopupWindow.startAnimation(layout);
     }

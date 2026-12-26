@@ -328,7 +328,7 @@ public class PotokFeedPostCell extends LinearLayout {
     private final AudioPlayButton audioPlayButton;
     private final TextView audioTitleView;
     private final TextView audioPerformerView;
-    private final FrameLayout audioContainer;
+    private final AudioCard audioContainer;
     private final AudioSeekBarView audioSeekBarView;
     private final AudioWaveformView audioWaveformView;
     // Строка 3 (константа): "0:00 / 3:45" — видна ВСЕГДА, не зависит от того, играет
@@ -339,7 +339,6 @@ public class PotokFeedPostCell extends LinearLayout {
     // одно и то же место и кроссфейдятся между собой (см. updateAudioSeekRowVisibility),
     // 1:1 с ChatMessageCell.toSeekBarProgress-анимацией (performerLayout/seekBar рисуются
     // на одной Y-координате, alpha-переход между ними).
-    private final FrameLayout audioSecondRow;
     private final LinearLayout audioSeekRow;
 
     // --- Видеокружок (round video message) ---
@@ -1138,35 +1137,14 @@ public class PotokFeedPostCell extends LinearLayout {
         // которыми это рисует сам ChatMessageCell (RadialProgress2, SeekBarWaveform,
         // SeekBar), просто собранных в обычные Android View вместо ручной отрисовки
         // в одном гигантском canvas-методе.
-        audioContainer = new FrameLayout(context);
-        // Не обрезать детей — см. подробный комментарий у audioTopRow.setClipChildren
-        // ниже: мини-бейдж загрузки на аудио-кнопке рисуется с небольшим выходом за
-        // пределы своего 44x44dp View, и клип на ЛЮБОМ уровне между кнопкой и экраном
-        // обрежет его точно так же. Отключаем на обоих уровнях-предках.
-        audioContainer.setClipChildren(false);
+        audioContainer = new AudioCard(context);
         addView(audioContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 8, 10, 8, 0));
 
-        LinearLayout audioColumn = new LinearLayout(context);
-        audioColumn.setOrientation(VERTICAL);
-        audioColumn.setClipChildren(false);
-        audioContainer.addView(audioColumn, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
+        // [пластинка] [название / исполнитель / полоса / время], круг по центру высоты
         LinearLayout audioTopRow = new LinearLayout(context);
         audioTopRow.setOrientation(HORIZONTAL);
         audioTopRow.setGravity(Gravity.CENTER_VERTICAL);
-        // Фикс "бейдж загрузки — белый неполноценный круг": RadialProgress2 рисует
-        // мини-бейдж СО СДВИГОМ +16dp от центра главной иконки (см. RadialProgress2.draw,
-        // ветка drawMiniIcon — cx/cy = progressRect.center + dp(16), радиус ~11dp).
-        // AudioPlayButton ниже жёстко занимает ровно 44x44dp (onMeasure), поэтому правый
-        // нижний край бейджа (~49dp от левого верхнего угла) на несколько dp вылезал за
-        // границы САМОЙ КНОПКИ — а ViewGroup по умолчанию (clipChildren=true) обрезает
-        // отрисовку ребёнка ровно по его layout-границам, отсюда и "срезанный" круг.
-        // В оригинале (SharedAudioCell) это не проявляется, потому что там иконка
-        // рисуется прямо на канвасе всей ячейки (без отдельного дочернего View со своими
-        // границами) — там обрезать нечем. Здесь конструкция другая (реальные Android
-        // View, не Canvas), поэтому разрешаем родителю не обрезать детей.
-        audioTopRow.setClipChildren(false);
-        audioColumn.addView(audioTopRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        audioContainer.addView(audioTopRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         audioPlayButton = new AudioPlayButton(context, resourcesProvider);
         // Без этого listener onClick() кнопки не сможет реально запустить
@@ -1175,11 +1153,11 @@ public class PotokFeedPostCell extends LinearLayout {
         audioPlayButton.setOnPlayRequested(messageObject -> {
             boolean started = MediaController.getInstance().playMessage(messageObject);
             if (started && currentMessage == messageObject) {
-                updateAudioTimeText(messageObject);
+                updateAudioSeekRowVisibility(messageObject, true);
             }
             return started;
         });
-        audioTopRow.addView(audioPlayButton, LayoutHelper.createLinear(44, 44));
+        audioTopRow.addView(audioPlayButton, LayoutHelper.createLinear(54, 54));
 
         LinearLayout audioTitleColumn = new LinearLayout(context);
         audioTitleColumn.setOrientation(VERTICAL);
@@ -1233,10 +1211,8 @@ public class PotokFeedPostCell extends LinearLayout {
         audioSeekRow.addView(audioWaveformView, LayoutHelper.createLinear(0, 24, 1f));
         this.audioSeekRow = audioSeekRow;
 
-        audioSecondRow = new FrameLayout(context);
-        audioTitleColumn.addView(audioSecondRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 24, 0, 2, 0, 0));
-        audioSecondRow.addView(audioPerformerView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
-        audioSecondRow.addView(audioSeekRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        audioTitleColumn.addView(audioPerformerView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+        audioTitleColumn.addView(audioSeekRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 0, 2, 0, 0));
 
         // Строка 3 (константа, отдельно ПОД всем блоком иконка+название+автор/полоса):
         // "0:00 / 3:45" — 1:1 с ChatMessageCell.durationLayout, видна ВСЕГДА, для
@@ -1244,7 +1220,8 @@ public class PotokFeedPostCell extends LinearLayout {
         audioTimeView = new TextView(context);
         audioTimeView.setTextSize(13);
         audioTimeView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
-        audioColumn.addView(audioTimeView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 54, 4, 8, 0));
+        audioTitleColumn.addView(audioTimeView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+        audioContainer.bindViews(audioSeekRow, audioPlayButton);
 
 
         // --- Опрос ---
@@ -2344,16 +2321,7 @@ public class PotokFeedPostCell extends LinearLayout {
         audioSeekBarView.setMessageObject(null);
         audioWaveformView.setMessageObject(null);
         audioPlayButton.unbind();
-        // Отменяем любую недоигравшую анимацию кроссфейда и сбрасываем оба ребёнка
-        // строки 2 в чистое состояние — иначе при переиспользовании этого ViewHolder'а
-        // под другой пост (RecyclerView recycling) можно унаследовать "застрявшую"
-        // альфу от прошлой анимации.
-        audioSeekRow.animate().cancel();
-        audioPerformerView.animate().cancel();
-        audioSeekRow.setAlpha(1f);
-        audioSeekRow.setVisibility(GONE);
-        audioPerformerView.setAlpha(1f);
-        audioPerformerView.setVisibility(GONE);
+        audioContainer.setExpanded(false, false);
     }
 
     /**
@@ -2362,64 +2330,25 @@ public class PotokFeedPostCell extends LinearLayout {
      * даже если mo.audioProgressSec ещё хранит позицию последней паузы.
      */
     private void updateAudioTimeText(MessageObject mo) {
-        boolean activelyPlaying = MediaController.getInstance().isPlayingMessage(mo)
-            && !MediaController.getInstance().isMessagePaused();
+        boolean activelyPlaying = MediaController.getInstance().isPlayingMessage(mo);
         int durationSec = (int) mo.getDuration();
         int playedSec = activelyPlaying ? mo.audioProgressSec : 0;
         audioTimeView.setText(AndroidUtilities.formatShortDuration(playedSec, durationSec));
     }
 
-    /** Плавный кроссфейд между двумя детьми audioSecondRow (аналог alpha-перехода
-     * ChatMessageCell.toSeekBarProgress между performerLayout и seekBar). animated=false
-     * используется на свежем bind() ViewHolder'а — переключение должно быть мгновенным,
-     * а не анимированным, когда пользователь ещё не видел предыдущего состояния. */
-    private void crossfadeSecondRow(View show, View hide, boolean animated) {
-        show.animate().cancel();
-        hide.animate().cancel();
-        if (!animated) {
-            show.setAlpha(1f);
-            show.setVisibility(VISIBLE);
-            hide.setAlpha(0f);
-            hide.setVisibility(GONE);
-            return;
-        }
-        if (show.getVisibility() != VISIBLE || show.getAlpha() < 1f) {
-            show.setVisibility(VISIBLE);
-            show.animate().alpha(1f).setDuration(220).start();
-        }
-        if (hide.getVisibility() == VISIBLE) {
-            hide.animate().alpha(0f).setDuration(220).withEndAction(() -> {
-                if (hide.getAlpha() <= 0f) hide.setVisibility(GONE);
-            }).start();
-        }
-    }
-
     /**
-     * Переключает строку 2 (audioSecondRow: исполнитель <-> полоса перемотки) — строго
-     * по тому, играет ли ЭТОТ трек ПРЯМО СЕЙЧАС (не на паузе), с анимированным
-     * кроссфейдом вместо резкого GONE/VISIBLE. Строка 3 (audioTimeView) больше не
-     * зависит от activelyPlaying — она обновляется всегда, отдельно от переключения.
+     * Карточка большая, пока трек выбран в плеере (играет или на паузе). Доиграл или
+     * закрыт: плавно сворачивается, и следующее нажатие начинает сначала.
      */
     private void updateAudioSeekRowVisibility(MessageObject mo, boolean animated) {
-        boolean activelyPlaying = MediaController.getInstance().isPlayingMessage(mo)
-            && !MediaController.getInstance().isMessagePaused();
-        boolean hasPerformerRow = !mo.isVoice() && !TextUtils.isEmpty(mo.getMusicAuthor());
-        if (hasPerformerRow) {
-            if (activelyPlaying) {
-                crossfadeSecondRow(audioSeekRow, audioPerformerView, animated);
-            } else {
-                crossfadeSecondRow(audioPerformerView, audioSeekRow, animated);
-            }
-        } else {
-            // Войс или музыка без указанного исполнителя — исполнителю нечего
-            // показывать, полоса/волна просто показывается или прячется без пары.
-            audioPerformerView.animate().cancel();
-            audioPerformerView.setAlpha(1f);
-            audioPerformerView.setVisibility(GONE);
-            audioSeekRow.animate().cancel();
-            audioSeekRow.setAlpha(1f);
-            audioSeekRow.setVisibility(activelyPlaying ? VISIBLE : GONE);
+        boolean active = MediaController.getInstance().isPlayingMessage(mo);
+        if (!active) {
+            mo.audioProgress = 0;
+            mo.audioProgressSec = 0;
         }
+        audioPerformerView.setVisibility(!mo.isVoice() && !TextUtils.isEmpty(mo.getMusicAuthor()) ? VISIBLE : GONE);
+        audioContainer.setExpanded(active, animated);
+        audioPlayButton.refresh();
         updateAudioTimeText(mo);
     }
 
@@ -2437,13 +2366,13 @@ public class PotokFeedPostCell extends LinearLayout {
         currentMessage.audioProgress = playing.audioProgress;
         currentMessage.audioProgressSec = playing.audioProgressSec;
         currentMessage.bufferedProgress = playing.bufferedProgress;
-        if (audioSeekRow.getVisibility() != VISIBLE) {
+        if (!audioContainer.expanded && MediaController.getInstance().isPlayingMessage(currentMessage)) {
             // Прогресс потёк — значит трек реально играет; если полоса ещё не
             // показана (например, статус playing/paused сменился без отдельного
             // messagePlayingPlayStateChanged), досчитаем видимость прямо здесь.
             // Без анимации — это "досчитывание" пропущенного состояния, а не живой
             // пользовательский переход.
-            updateAudioSeekRowVisibility(currentMessage, false);
+            updateAudioSeekRowVisibility(currentMessage, true);
         }
         audioSeekBarView.updateProgress();
         audioWaveformView.updateProgress();
@@ -2462,7 +2391,6 @@ public class PotokFeedPostCell extends LinearLayout {
      */
     public void refreshAudioPlaybackState() {
         if (audioContainer.getVisibility() == VISIBLE && currentMessage != null) {
-            audioPlayButton.refresh();
             updateAudioSeekRowVisibility(currentMessage, true);
         }
     }
@@ -5896,8 +5824,8 @@ public class PotokFeedPostCell extends LinearLayout {
             seekBar.setColors(
                 Theme.getColor(Theme.key_chat_inAudioSeekbar, rp),
                 Theme.getColor(Theme.key_chat_inAudioCacheSeekbar, rp),
-                Theme.getColor(Theme.key_chat_inAudioSeekbarFill, rp),
-                Theme.getColor(Theme.key_chat_inAudioSeekbarFill, rp),
+                0xffff8a3d,
+                0xffff8a3d,
                 Theme.getColor(Theme.key_chat_inAudioSeekbarSelected, rp)
             );
         }
@@ -6070,289 +5998,273 @@ public class PotokFeedPostCell extends LinearLayout {
      * и запускает докачку в кэш одновременно — ровно как в реальном Telegram для
      * музыкальных файлов (потоковое воспроизведение параллельно с докачкой).
      */
-    private static class AudioPlayButton extends View implements DownloadController.FileDownloadProgressListener {
-        private static final int STATE_PLAY = 0;
-        private static final int STATE_PAUSE = 1;
+    /** Увеличивает всё содержимое разом: круг, шрифты и полосу, без скачков размера текста. */
+    private static class AudioCard extends FrameLayout {
+        private static final float GROW = 0.14f;
+        boolean expanded;
+        private float progress;
+        private android.animation.ValueAnimator animator;
+        private View seekRow;
+        private AudioPlayButton button;
 
-        private final RadialProgress2 radialProgress;
+        AudioCard(Context context) {
+            super(context);
+        }
+
+        void bindViews(View seekRow, AudioPlayButton button) {
+            this.seekRow = seekRow;
+            this.button = button;
+            apply(0);
+        }
+
+        void setExpanded(boolean value, boolean animated) {
+            float target = value ? 1f : 0f;
+            if (animated && expanded == value) return;
+            expanded = value;
+            if (animator != null) {
+                animator.cancel();
+                animator = null;
+            }
+            if (!animated) {
+                apply(target);
+                return;
+            }
+            animator = android.animation.ValueAnimator.ofFloat(progress, target);
+            animator.setDuration(380);
+            animator.setInterpolator(new android.view.animation.PathInterpolator(0.25f, 0.1f, 0.25f, 1f));
+            animator.addUpdateListener(a -> apply((float) a.getAnimatedValue()));
+            animator.start();
+        }
+
+        private void apply(float value) {
+            progress = value;
+            android.view.ViewGroup.LayoutParams lp = seekRow.getLayoutParams();
+            lp.height = Math.round(AndroidUtilities.dp(24) * value);
+            seekRow.setLayoutParams(lp);
+            seekRow.setAlpha(value);
+            seekRow.setVisibility(value > 0 ? VISIBLE : GONE);
+            button.expand = value;
+            button.invalidate();
+            requestLayout();
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int width = MeasureSpec.getSize(widthMeasureSpec);
+            View child = getChildAt(0);
+            float scale = 1f + GROW * progress;
+            child.measure(MeasureSpec.makeMeasureSpec(Math.round(width / scale), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            child.setPivotX(0);
+            child.setPivotY(0);
+            child.setScaleX(scale);
+            child.setScaleY(scale);
+            setMeasuredDimension(width, (int) Math.ceil(child.getMeasuredHeight() * scale));
+        }
+    }
+
+    /** Круг-пластинка: обложка или лого tf. Нажатие: играть / пауза. */
+    private static class AudioPlayButton extends View implements DownloadController.FileDownloadProgressListener {
+        private static Bitmap logo;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
+        private final android.graphics.RectF rect = new android.graphics.RectF();
+        private final android.graphics.Path triangle = new android.graphics.Path();
+        private final org.telegram.messenger.ImageReceiver cover = new org.telegram.messenger.ImageReceiver(this);
         private final int TAG;
         private MessageObject messageObject;
         private TLRPC.Document document;
         private String fileName;
         private int currentAccount;
-        private int buttonState = -1;
-        /** -1 — скачано (бейдж скрыт), 0 — не скачано (стрелка), 1 — качается (крестик+кольцо). */
-        private int miniButtonState = -1;
-        /** Возвращает true, если воспроизведение реально стартовало (см. конструктор ячейки). */
+        private boolean playing;
+        private float angle;
+        private long lastFrame;
+        private float loading = -1;
+        float expand;
         private Utilities.CallbackReturn<MessageObject, Boolean> onPlayRequested;
 
         AudioPlayButton(Context context, Theme.ResourcesProvider rp) {
             super(context);
-            radialProgress = new RadialProgress2(this);
-            // Фикс "бейдж загрузки — белый": раньше здесь стояла пара
-            // key_chat_inAudioProgress/key_chat_inAudioSelectedProgress. В реальной
-            // теме (см. night.attheme/darkblue.attheme) chat_inAudioProgress=-1 —
-            // буквально непрозрачный белый (0xFFFFFFFF), и оригинальный ChatMessageCell
-            // НИКОГДА не использует этот ключ для заливки круга play/pause-кнопки —
-            // только key_chat_inLoader/key_chat_inLoaderSelected (см.
-            // radialProgress.setColorKeys(Theme.key_chat_inLoader, ...) в оригинале
-            // для входящих медиа/документов/аудио). key_chat_inAudioProgress
-            // зарезервирован под другое — линию прогресса самого сикбара, а не под
-            // круглую кнопку. Из-за неверного ключа круг главной кнопки был не виден
-            // (замаскирован обложкой трека), а вот НЕЗАВИСИМЫЙ от обложки мини-бейдж
-            // честно рисовал этот белый цвет — отсюда "белая кнопка".
-            radialProgress.setColorKeys(Theme.key_chat_inLoader, Theme.key_chat_inLoaderSelected,
-                    Theme.key_chat_inMediaIcon, Theme.key_chat_inMediaIconSelected);
-            radialProgress.setCircleRadius(dp(22));
             TAG = DownloadController.getInstance(UserConfig.selectedAccount).generateObserverTag();
-            // Фикс "тап по маленькой кнопке загрузки запускает play/pause": раньше
-            // весь View целиком висел на одном setOnClickListener(onClick), который
-            // ВСЕГДА играл/ставил на паузу — независимо от того, куда именно на
-            // кнопке попал палец. В оригинале (ChatMessageCell.checkAudioMotionEvent)
-            // область мини-бейджа хит-тестится ОТДЕЛЬНО от основной кнопки и вызывает
-            // СВОЙ обработчик didPressMiniButton() — только старт/отмена докачки,
-            // без единого обращения к play/pause. Реализовано ниже в onTouchEvent().
-            setClickable(true);
+            setOnClickListener(v -> onClick());
         }
 
         void setOnPlayRequested(Utilities.CallbackReturn<MessageObject, Boolean> listener) {
             onPlayRequested = listener;
         }
 
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            cover.onAttachedToWindow();
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            cover.onDetachedFromWindow();
+        }
+
         void bind(MessageObject mo) {
+            if (messageObject == null || messageObject.getId() != mo.getId() || messageObject.getDialogId() != mo.getDialogId()) {
+                angle = 0;
+            }
             messageObject = mo;
             document = mo.getDocument();
             currentAccount = mo.currentAccount;
             fileName = FileLoader.getAttachFileName(document);
-            // 1:1 с SharedAudioCell.setMessageObject(): обложка трека рисуется самим
-            // RadialProgress2 через setImageOverlay(), а не отдельным ImageReceiver.
-            // Порядок источников строго как в оригинале: thumb документа -> audioCover
-            // (Bitmap, уже извлечённый из ID3-тегов) -> artworkUrl (last.fm/архив) ->
-            // пусто (тогда RadialProgress2 рисует однотонный фон под иконкой).
             final TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 360) : null;
+            cover.setImageBitmap((android.graphics.drawable.Drawable) null);
             if (thumb instanceof TLRPC.TL_photoSize || thumb instanceof TLRPC.TL_photoSizeProgressive) {
-                radialProgress.setImageOverlay(thumb, document, messageObject);
+                cover.setImage(org.telegram.messenger.ImageLocation.getForDocument(thumb, document), "100_100", null, null, mo, 1);
+            } else if (mo.audioCover != null) {
+                cover.setImageBitmap(mo.audioCover);
             } else {
-                Bitmap cover = messageObject.audioCover;
-                if (cover != null) {
-                    radialProgress.setImageOverlay(cover);
-                } else {
-                    final String artworkUrl = messageObject.getArtworkUrl(true);
-                    if (!TextUtils.isEmpty(artworkUrl)) {
-                        radialProgress.setImageOverlay(artworkUrl);
-                    } else {
-                        radialProgress.setImageOverlay(null, null, null);
-                    }
+                String artwork = mo.getArtworkUrl(true);
+                if (!TextUtils.isEmpty(artwork)) {
+                    cover.setImage(artwork, "100_100", null, null, 0);
                 }
             }
-            updateState(false);
+            updateState();
         }
 
         void unbind() {
             if (fileName != null) {
                 DownloadController.getInstance(currentAccount).removeLoadingFileObserver(this);
             }
+            cover.setImageBitmap((android.graphics.drawable.Drawable) null);
             messageObject = null;
             document = null;
             fileName = null;
-            buttonState = -1;
-            miniButtonState = -1;
+            playing = false;
+            loading = -1;
         }
 
-        /**
-         * Обновить иконку play/pause извне — вызывается при NotificationCenter.
-         * messagePlayingDidStart/messagePlayingPlayStateChanged/messagePlayingDidReset
-         * (см. PotokFeedFragment), а не только на тик прогресса — иначе если
-         * заиграл ДРУГОЙ трек, кнопка этой ячейки осталась бы показывать "пауза",
-         * хотя реально сейчас играет не она.
-         */
         void refresh() {
-            if (messageObject != null) updateState(true);
+            if (messageObject != null) updateState();
         }
 
-        private void updateState(boolean animated) {
+        private void updateState() {
             if (document == null || fileName == null) return;
-            // Главная кнопка: ВСЕГДА play/pause, независимо от того, скачан файл или
-            // нет — 1:1 с веткой hasMiniProgress в ChatMessageCell (для музыки тап
-            // по play одновременно стартует и воспроизведение, и докачку в кэш).
-            boolean playing = MediaController.getInstance().isPlayingMessage(messageObject)
+            boolean now = MediaController.getInstance().isPlayingMessage(messageObject)
                     && !MediaController.getInstance().isMessagePaused();
-            buttonState = playing ? STATE_PAUSE : STATE_PLAY;
-            radialProgress.setIcon(playing ? MediaActionDrawable.ICON_PAUSE : MediaActionDrawable.ICON_PLAY, false, animated);
-
-            // Маленький бейдж поверх — отдельно отражает состояние ДОКАЧКИ файла в
-            // кэш, никак не завязан на play/pause главной иконки.
-            boolean fileExists = messageObject.mediaExists;
-            if (fileExists) {
+            if (now && !playing) lastFrame = 0;
+            playing = now;
+            loading = -1;
+            if (messageObject.mediaExists) {
                 DownloadController.getInstance(currentAccount).removeLoadingFileObserver(this);
-                miniButtonState = -1;
-                radialProgress.setMiniIcon(MediaActionDrawable.ICON_NONE, false, animated);
             } else {
                 DownloadController.getInstance(currentAccount).addLoadingFileObserver(fileName, this);
-                boolean isLoading = FileLoader.getInstance(currentAccount).isLoadingFile(fileName);
-                if (isLoading) {
-                    miniButtonState = 1;
-                    Float progress = org.telegram.messenger.ImageLoader.getInstance().getFileProgress(fileName);
-                    radialProgress.setProgress(progress != null ? progress : 0, animated);
-                    radialProgress.setMiniIcon(MediaActionDrawable.ICON_CANCEL, false, animated);
-                } else {
-                    miniButtonState = 0;
-                    radialProgress.setMiniIcon(MediaActionDrawable.ICON_DOWNLOAD, false, animated);
+                if (FileLoader.getInstance(currentAccount).isLoadingFile(fileName)) {
+                    Float value = org.telegram.messenger.ImageLoader.getInstance().getFileProgress(fileName);
+                    loading = value != null ? value : 0;
                 }
             }
             invalidate();
         }
 
         private void onClick() {
-            if (document == null) return;
-            // Тап по кнопке = play/pause, КАК ОБЫЧНО. Если файла ещё нет в кэше —
-            // докачку запускаем ПАРАЛЛЕЛЬНО тем же тапом (не отдельным состоянием
-            // кнопки, как было раньше) — тот же эффект, что в реальном Telegram у
-            // потокового воспроизведения музыки: играть начинает сразу, бейдж
-            // загрузки просто показывает прогресс докачки на фоне.
-            if (buttonState == STATE_PLAY) {
+            if (document == null || messageObject == null) return;
+            if (playing) {
+                MediaController.getInstance().pauseMessage(messageObject);
+            } else {
                 if (!messageObject.mediaExists) {
                     messageObject.putInDownloadsStore = true;
                     FileLoader.getInstance(currentAccount).loadFile(document, messageObject, FileLoader.PRIORITY_NORMAL, 0);
                 }
-                boolean started = onPlayRequested != null && onPlayRequested.run(messageObject);
-                if (started) {
-                    buttonState = STATE_PAUSE;
-                    radialProgress.setIcon(MediaActionDrawable.ICON_PAUSE, false, true);
-                    invalidate();
-                }
-            } else if (buttonState == STATE_PAUSE) {
-                boolean result = MediaController.getInstance().pauseMessage(messageObject);
-                if (result) {
-                    buttonState = STATE_PLAY;
-                    radialProgress.setIcon(MediaActionDrawable.ICON_PLAY, false, true);
-                    invalidate();
-                }
+                if (onPlayRequested != null) onPlayRequested.run(messageObject);
             }
-        }
-
-        /**
-         * Тап именно по маленькому бейджу загрузки — ТОЛЬКО старт/отмена докачки,
-         * play/pause не трогает вообще. 1:1 с ChatMessageCell.didPressMiniButton()
-         * (ветка для AUDIO/MUSIC, без записи звонка/видео).
-         */
-        private void didPressMiniButton() {
-            if (document == null || messageObject == null) return;
-            if (miniButtonState == 0) {
-                miniButtonState = 1;
-                radialProgress.setProgress(0, false);
-                messageObject.putInDownloadsStore = true;
-                FileLoader.getInstance(currentAccount).loadFile(document, messageObject, FileLoader.PRIORITY_NORMAL_UP, 0);
-                messageObject.loadingCancelled = false;
-                radialProgress.setMiniIcon(MediaActionDrawable.ICON_CANCEL, false, true);
-                invalidate();
-            } else if (miniButtonState == 1) {
-                miniButtonState = 0;
-                messageObject.loadingCancelled = true;
-                FileLoader.getInstance(currentAccount).cancelLoadFile(document);
-                radialProgress.setMiniIcon(MediaActionDrawable.ICON_DOWNLOAD, false, true);
-                invalidate();
-            }
-        }
-
-        /** true, если координата (x,y) попадает в область мини-бейджа загрузки —
-         * формула центра cx/cy 1:1 с RadialProgress2.draw() для ветки
-         * "progressRect.width()==dp(44)" (у нас всегда так, см. onMeasure ниже):
-         * cx/cy = центр + dp(16), визуальный радиус ~dp(11). Хит-зона берётся с
-         * запасом (dp(15) половина стороны — как dp(36)/dp(28) side/offset в
-         * оригинале ChatMessageCell, тоже заметно больше видимого кружка ради
-         * удобства пальца). */
-        private boolean isInMiniButtonArea(float x, float y) {
-            if (miniButtonState < 0) return false;
-            RectF pr = radialProgress.getProgressRect();
-            float cx = pr.centerX() + dp(16);
-            float cy = pr.centerY() + dp(16);
-            float half = dp(15);
-            return x >= cx - half && x <= cx + half && y >= cy - half && y <= cy + half;
-        }
-
-        private boolean miniPressed;
-        private boolean mainPressed;
-
-        @Override
-        public boolean onTouchEvent(MotionEvent event) {
-            if (document == null) return super.onTouchEvent(event);
-            boolean inMini = isInMiniButtonArea(event.getX(), event.getY());
-            switch (event.getAction()) {
-                case MotionEvent.ACTION_DOWN:
-                    if (inMini) {
-                        miniPressed = true;
-                    } else {
-                        mainPressed = true;
-                    }
-                    return true;
-                case MotionEvent.ACTION_MOVE:
-                    return true;
-                case MotionEvent.ACTION_UP:
-                    if (miniPressed && inMini) {
-                        didPressMiniButton();
-                    } else if (mainPressed && !inMini) {
-                        onClick();
-                    }
-                    miniPressed = false;
-                    mainPressed = false;
-                    return true;
-                case MotionEvent.ACTION_CANCEL:
-                    miniPressed = false;
-                    mainPressed = false;
-                    return true;
-                default:
-                    return super.onTouchEvent(event);
-            }
-        }
-
-        @Override
-        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            setMeasuredDimension(dp(44), dp(44));
-        }
-
-        @Override
-        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-            super.onSizeChanged(w, h, oldw, oldh);
-            radialProgress.setProgressRect(0, 0, w, h);
-            // bind() вызывается из setPost() при биндинге ViewHolder'а — в этот
-            // момент у View ещё могли быть нулевые границы, и RadialProgress2 мог
-            // закрепить иконку под них. Пересчитываем состояние ЕЩЁ РАЗ уже после
-            // реального измерения — похоже, именно это было причиной того, что
-            // кнопка play/download визуально не появлялась вообще.
-            if (messageObject != null) {
-                updateState(false);
-            }
+            updateState();
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
-            if (buttonState == -1) return;
-            radialProgress.draw(canvas);
-        }
-
-        @Override
-        public void onFailedDownload(String name, boolean canceled) {
-            updateState(true);
-        }
-
-        @Override
-        public void onSuccessDownload(String name) {
-            if (messageObject != null) messageObject.mediaExists = true;
-            radialProgress.setProgress(1, true);
-            updateState(true);
-        }
-
-        @Override
-        public void onProgressDownload(String name, long downloadedSize, long totalSize) {
-            radialProgress.setProgress(Math.min(1f, downloadedSize / (float) totalSize), true);
-            if (miniButtonState != 1) {
-                updateState(true);
+            if (playing) {
+                long now = android.os.SystemClock.uptimeMillis();
+                if (lastFrame != 0) angle = (angle + Math.min(64, now - lastFrame) * 0.09f) % 360f;
+                lastFrame = now;
+            }
+            float cx = getWidth() / 2f, cy = getHeight() / 2f;
+            float r = Math.min(cx, cy) - AndroidUtilities.dp(1);
+            float inner = r * 0.68f;
+            canvas.save();
+            // при сворачивании пластинка плавно возвращается в ровное положение
+            canvas.rotate((angle > 180 ? angle - 360 : angle) * expand, cx, cy);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setColor(0xff15191f);
+            canvas.drawCircle(cx, cy, r, paint);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(AndroidUtilities.dp(1));
+            paint.setColor(0xff39414c);
+            canvas.drawCircle(cx, cy, r * 0.89f, paint);
+            canvas.drawCircle(cx, cy, r * 0.78f, paint);
+            // блик, по нему видно вращение
+            paint.setColor(0x80ffffff);
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            rect.set(cx - r * 0.84f, cy - r * 0.84f, cx + r * 0.84f, cy + r * 0.84f);
+            canvas.drawArc(rect, 200, 50, false, paint);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            if (cover.hasBitmapImage()) {
+                cover.setImageCoords(cx - inner, cy - inner, inner * 2, inner * 2);
+                cover.setRoundRadius((int) inner);
+                cover.draw(canvas);
+            } else {
+                paint.setColor(0xff222a35);
+                canvas.drawCircle(cx, cy, inner, paint);
+                if (logo == null) {
+                    logo = android.graphics.BitmapFactory.decodeResource(getResources(), org.telegram.messenger.R.drawable.potok_icon_5_fg);
+                }
+                if (logo != null) {
+                    float half = inner * 1.55f;
+                    rect.set(cx - half, cy - half, cx + half, cy + half);
+                    paint.setColor(0xffffffff);
+                    canvas.drawBitmap(logo, null, rect, paint);
+                }
+            }
+            canvas.restore();
+            if (loading >= 0) {
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeWidth(AndroidUtilities.dp(2));
+                paint.setColor(0xffff8a3d);
+                rect.set(cx - r, cy - r, cx + r, cy + r);
+                canvas.drawArc(rect, -90, Math.max(8, loading * 360), false, paint);
+                paint.setStyle(android.graphics.Paint.Style.FILL);
+            }
+            if (!playing) {
+                // маленький значок «играть» в углу, лого не закрывает
+                float bx = cx + r * 0.66f, by = cy + r * 0.66f, br = r * 0.3f;
+                paint.setColor(0xffff8a3d);
+                canvas.drawCircle(bx, by, br, paint);
+                paint.setColor(0xffffffff);
+                triangle.rewind();
+                triangle.moveTo(bx - br * 0.3f, by - br * 0.45f);
+                triangle.lineTo(bx + br * 0.5f, by);
+                triangle.lineTo(bx - br * 0.3f, by + br * 0.45f);
+                triangle.close();
+                canvas.drawPath(triangle, paint);
+            } else {
+                postInvalidateOnAnimation();
             }
         }
 
         @Override
-        public void onProgressUpload(String name, long uploadedSize, long totalSize, boolean isEncrypted) {
+        public void onFailedDownload(String fileName, boolean canceled) {
+            updateState();
+        }
+
+        @Override
+        public void onSuccessDownload(String fileName) {
+            if (messageObject != null) messageObject.mediaExists = true;
+            updateState();
+        }
+
+        @Override
+        public void onProgressDownload(String fileName, long downloadSize, long totalSize) {
+            loading = totalSize > 0 ? Math.min(1f, downloadSize / (float) totalSize) : 0;
+            invalidate();
+        }
+
+        @Override
+        public void onProgressUpload(String fileName, long downloadSize, long totalSize, boolean isEncrypted) {
         }
 
         @Override

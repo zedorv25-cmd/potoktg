@@ -112,5 +112,22 @@
 -dontwarn org.scilab.forge.jlatexmath.**
 
 # Use -keep to explicitly keep any other classes shrinking would remove
--dontoptimize
--dontobfuscate
+# typefeed: включены оптимизация и обфускация R8.
+# Всё, что вызывается по имени (из C++, рефлексией, аниматорами), сохраняем как есть.
+-keep class org.telegram.messenger.** { *; }
+-keep class org.telegram.tgnet.** { *; }
+-keep class org.telegram.SQLite.** { *; }
+-keep class org.webrtc.** { *; }
+-keep class org.chromium.** { *; }
+-keep class org.jni_zero.** { *; }
+-keep class org.libjpegturbo.** { *; }
+-keep class com.google.android.exoplayer2.** { *; }
+-keepclasseswithmembers,includedescriptorclasses class * { native <methods>; }
+# ObjectAnimator ищет геттеры и сеттеры по имени
+-keepclassmembers class org.telegram.**, app.** {
+    *** get*();
+    void set*(***);
+}
+# NotificationBadge читает это поле по имени
+-keepclassmembers class * { int messageCount; }
+-keepattributes SourceFile,LineNumberTable,Signature,*Annotation*,InnerClasses,EnclosingMethod

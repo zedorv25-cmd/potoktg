@@ -63,10 +63,17 @@ public class PotokReactionsRow extends ViewGroup {
 
     /** Реакция из меню поста. */
     public void react(String emoticon) {
+        TLRPC.TL_reactionEmoji reaction = new TLRPC.TL_reactionEmoji();
+        reaction.emoticon = emoticon;
+        react(reaction);
+    }
+
+    /** Обычная или особая (custom emoji) реакция. */
+    public void react(TLRPC.Reaction reaction) {
         if (message == null || sending) return;
         for (int i = 0; i < getChildCount(); i++) {
             Pill pill = (Pill) getChildAt(i);
-            if (pill.count.reaction instanceof TLRPC.TL_reactionEmoji && emoticon.equals(((TLRPC.TL_reactionEmoji) pill.count.reaction).emoticon)) {
+            if (same(pill.count.reaction, reaction)) {
                 toggle(pill);
                 return;
             }
@@ -74,8 +81,6 @@ public class PotokReactionsRow extends ViewGroup {
         if (message.messageOwner.reactions == null) {
             message.messageOwner.reactions = new TLRPC.TL_messageReactions();
         }
-        TLRPC.TL_reactionEmoji reaction = new TLRPC.TL_reactionEmoji();
-        reaction.emoticon = emoticon;
         TLRPC.TL_reactionCount count = new TLRPC.TL_reactionCount();
         count.reaction = reaction;
         message.messageOwner.reactions.results.add(count);
@@ -83,6 +88,16 @@ public class PotokReactionsRow extends ViewGroup {
         addView(pill);
         setVisibility(VISIBLE);
         post(() -> toggle(pill));
+    }
+
+    public static boolean same(TLRPC.Reaction a, TLRPC.Reaction b) {
+        if (a instanceof TLRPC.TL_reactionEmoji && b instanceof TLRPC.TL_reactionEmoji) {
+            return ((TLRPC.TL_reactionEmoji) a).emoticon.equals(((TLRPC.TL_reactionEmoji) b).emoticon);
+        }
+        if (a instanceof TLRPC.TL_reactionCustomEmoji && b instanceof TLRPC.TL_reactionCustomEmoji) {
+            return ((TLRPC.TL_reactionCustomEmoji) a).document_id == ((TLRPC.TL_reactionCustomEmoji) b).document_id;
+        }
+        return false;
     }
 
     private void refresh() {

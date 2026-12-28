@@ -10951,4 +10951,10 @@
     <string name="PotokUpdateReadyText">Restart the app to install it.</string>
     <string name="PotokUpdateRestart">Restart</string>
     <string name="PotokUpdateLater">Later</string>
+    <string name="PotokChangeBackground">Change background</string>
+    <string name="PotokResetBackground">Reset background</string>
+    <string name="PotokSetAsBackground">Set as background</string>
+    <string name="PotokForThisChat">For this chat</string>
+    <string name="PotokForAllChats">For all chats</string>
+    <string name="PotokPhotoNotLoaded">Download the photo first</string>
 </resources>

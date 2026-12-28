@@ -1578,6 +1578,22 @@ public class ChatActivity extends BaseFragment implements
     private final static int POTOK_FORWARD_NO_QUOTE = 902;
     private final static int POTOK_SAVE_FAVORITE = 903;
     private final static int POTOK_PROPERTIES = 904;
+    private final static int POTOK_SET_WALLPAPER = 905;
+    private final static int potok_change_wallpaper = 906;
+    private final static int potok_reset_wallpaper = 907;
+    private android.graphics.drawable.Drawable potokWallpaper;
+    private ActionBarMenuItem.Item potokResetWallpaperItem;
+
+    public void potokReloadWallpaper() {
+        potokWallpaper = PotokChatWallpaper.load(currentAccount, dialog_id);
+        if (potokResetWallpaperItem != null) {
+            potokResetWallpaperItem.setVisibility(potokWallpaper != null ? View.VISIBLE : View.GONE);
+        }
+        if (contentView != null) {
+            contentView.invalidate();
+            contentView.invalidateBackground();
+        }
+    }
 
     private final static int attach_photo = 0;
     private final static int attach_gallery = 1;
@@ -3948,6 +3964,11 @@ public class ChatActivity extends BaseFragment implements
                     }
                 } else if (id == change_colors) {
                     showChatThemeBottomSheet();
+                } else if (id == potok_change_wallpaper) {
+                    PotokChatWallpaper.openGallery(ChatActivity.this, dialog_id, ChatActivity.this::potokReloadWallpaper);
+                } else if (id == potok_reset_wallpaper) {
+                    PotokChatWallpaper.clear(currentAccount, dialog_id);
+                    potokReloadWallpaper();
                 } else if (id == topic_close) {
                     if (forumTopic == null)
                         return;
@@ -4341,6 +4362,11 @@ public class ChatActivity extends BaseFragment implements
             }
             if (themeDelegate.isThemeChangeAvailable(true)) {
                 headerItem.lazilyAddSubItem(change_colors, R.drawable.msg_background, LocaleController.getString(R.string.SetWallpapers));
+            }
+            if (chatMode == 0 && currentEncryptedChat == null) {
+                headerItem.lazilyAddSubItem(potok_change_wallpaper, R.drawable.msg_background, LocaleController.getString(R.string.PotokChangeBackground));
+                potokResetWallpaperItem = headerItem.lazilyAddSubItem(potok_reset_wallpaper, R.drawable.msg_reset, LocaleController.getString(R.string.PotokResetBackground));
+                potokResetWallpaperItem.setVisibility(PotokChatWallpaper.has(currentAccount, dialog_id) ? View.VISIBLE : View.GONE);
             }
             if (currentUser != null && currentUser.self && getDialogId() != UserObject.VERIFY) {
                 headerItem.lazilyAddSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
@@ -18431,11 +18457,17 @@ public class ChatActivity extends BaseFragment implements
         }
 
         protected Drawable getNewDrawable() {
+            if (potokWallpaper != null) {
+                return potokWallpaper;
+            }
             Drawable drawable = themeDelegate.getWallpaperDrawable();
             return drawable != null ? drawable : super.getNewDrawable();
         }
 
         protected boolean getNewDrawableMotion() {
+            if (potokWallpaper != null) {
+                return false;
+            }
             if (themeDelegate.wallpaper == null) {
                 return super.getNewDrawableMotion();
             }
@@ -29169,6 +29201,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        potokReloadWallpaper();
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
         if (openImport && getSendMessagesHelper().getImportingHistory(dialog_id) != null) {
@@ -32661,6 +32694,11 @@ public class ChatActivity extends BaseFragment implements
                 icons.add(R.drawable.msg_saved);
             }
         }
+        if (!noforwards && selectedObject.isPhoto()) {
+            items.add(LocaleController.getString(R.string.PotokSetAsBackground));
+            options.add(POTOK_SET_WALLPAPER);
+            icons.add(R.drawable.msg_background);
+        }
         items.add(LocaleController.getString(R.string.PotokProperties));
         options.add(POTOK_PROPERTIES);
         icons.add(R.drawable.msg_info);
@@ -32700,6 +32738,18 @@ public class ChatActivity extends BaseFragment implements
             case POTOK_SAVE_FAVORITE: {
                 getSendMessagesHelper().sendMessage(potokSelectedMessages(), getUserConfig().getClientUserId(), false, false, true, 0, 0);
                 android.widget.Toast.makeText(getParentActivity(), LocaleController.getString(R.string.FwdMessageToSavedMessages), android.widget.Toast.LENGTH_SHORT).show();
+                break;
+            }
+            case POTOK_SET_WALLPAPER: {
+                java.io.File photo = getFileLoader().getPathToMessage(selectedObject.messageOwner);
+                if ((photo == null || !photo.exists()) && !TextUtils.isEmpty(selectedObject.messageOwner.attachPath)) {
+                    photo = new java.io.File(selectedObject.messageOwner.attachPath);
+                }
+                if (photo == null || !photo.exists()) {
+                    PotokChatWallpaper.toastNotLoaded(getParentActivity());
+                } else {
+                    PotokChatWallpaper.openPreview(ChatActivity.this, dialog_id, photo.getAbsolutePath(), this::potokReloadWallpaper);
+                }
                 break;
             }
             case POTOK_PROPERTIES: {

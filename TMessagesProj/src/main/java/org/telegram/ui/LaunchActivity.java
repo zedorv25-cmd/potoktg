@@ -7196,6 +7196,7 @@ frameLayout.addView(potokDrawerLayout, LayoutHelper.createFrame(LayoutHelper.MAT
         super.onResume();
         isResumed = true;
         pipActivityHandler.onResume();
+        PotokAppUpdate.onResume(this);
         if (onResumeStaticCallback != null) {
             onResumeStaticCallback.run();
             onResumeStaticCallback = null;

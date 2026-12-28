@@ -358,6 +358,7 @@ public class PotokFeedPostCell extends LinearLayout {
     private float roundCardTint = 0f;
     private int roundCardColor = 0xff22262c;
     private int roundVideoBaseBottomMargin;
+    private boolean roundScaleAnimating;
     private final BackupImageView roundVideoImage;
     private final TextView roundVideoDurationView;
     // Кольцо-прогресс, точка-ручка и эквалайзер переехали в плавающий
@@ -1790,8 +1791,12 @@ public class PotokFeedPostCell extends LinearLayout {
             // Применяем масштаб БЕЗ анимации при биндe — анимация нужна только
             // на осознанный тап пользователя (см. openRoundVideo/closeRoundVideo),
             // а не при переиспользовании ViewHolder'а на новый пост.
-            applyRoundVideoScale(!roundVideoOpened, false);
-            setRoundCardOpened(roundVideoOpened, false);
+            // Повторная привязка того же кружка посреди анимации не должна
+            // обрывать её и прыгать сразу в конец.
+            if (!(sameRoundVideo && roundScaleAnimating)) {
+                applyRoundVideoScale(!roundVideoOpened, false);
+                setRoundCardOpened(roundVideoOpened, false);
+            }
             if (!sameRoundVideo && roundVideoMo.getId() == Long.MIN_VALUE) {
             }
 
@@ -2078,6 +2083,7 @@ public class PotokFeedPostCell extends LinearLayout {
     private void applyRoundVideoScale(boolean small, boolean animated) {
         float target = small ? (roundVideoSmallSize / (float) roundVideoBigSize) : 1f;
         roundVideoContainer.animate().cancel();
+        roundScaleAnimating = animated;
         // ⚠️ Адаптивный размер поста (фикс "огромные пустые места справа и
         // снизу"): реальные LayoutParams контейнера (то, что резервирует место
         // в LinearLayout-посте) должны соответствовать ТЕКУЩЕМУ логическому
@@ -2112,8 +2118,8 @@ public class PotokFeedPostCell extends LinearLayout {
             setRoundVideoReservedScale(roundVideoContainer.getScaleX());
             roundVideoContainer.animate()
                     .scaleX(target).scaleY(target)
-                    .setDuration(380)
-                    .setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT)
+                    .setDuration(450)
+                    .setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_BOTH)
                     .setUpdateListener(anim -> {
                         // ⚠️ ФИКС (см. чат — гипотеза "полумесяц" от обрезки outline
                         // самой ячейки, не маски круга): setClipToOutline(true) на
@@ -2130,6 +2136,7 @@ public class PotokFeedPostCell extends LinearLayout {
                         if (onRoundVideoVisualScaleChanged != null) onRoundVideoVisualScaleChanged.run();
                     })
                     .withEndAction(() -> {
+                        roundScaleAnimating = false;
                         setRoundVideoContainerLayoutSize(small ? roundVideoSmallSize : roundVideoBigSize);
                         // ⚠️ (эта сессия, часть 2): анимация доехала — фиксируем
                         // реальный размер картинки под итоговое состояние и сбрасываем
@@ -2218,17 +2225,19 @@ public class PotokFeedPostCell extends LinearLayout {
         roundVideoContainer.setLayoutParams(lp);
     }
 
+    // Единственный значок времени: во время игры фрагмент пишет сюда «прошло / всего».
+    public void setRoundVideoTimeText(CharSequence text) {
+        roundVideoDurationView.setText(text);
+    }
+
     private void setRoundCardOpened(boolean opened, boolean animated) {
         if (roundCardAnimator != null) {
             roundCardAnimator.cancel();
             roundCardAnimator = null;
         }
-        // Значок длительности в ячейке прячем: во время игры есть свой, поверх видео.
-        roundVideoDurationView.animate().cancel();
-        if (animated) {
-            roundVideoDurationView.animate().alpha(opened ? 0f : 1f).setDuration(180).start();
-        } else {
-            roundVideoDurationView.setAlpha(opened ? 0f : 1f);
+        if (!opened) {
+            // Закрыт: на значке снова общая длительность.
+            roundVideoDurationView.setText(AndroidUtilities.formatShortDuration(roundVideoDurationSeconds));
         }
         if (opened) {
             roundCardColor = pickRoundCardColor();
@@ -2241,7 +2250,7 @@ public class PotokFeedPostCell extends LinearLayout {
             return;
         }
         roundCardAnimator = android.animation.ValueAnimator.ofFloat(roundCardTint, target);
-        roundCardAnimator.setDuration(380);
+        roundCardAnimator.setDuration(450);
         roundCardAnimator.addUpdateListener(a -> applyRoundCardTint((float) a.getAnimatedValue()));
         roundCardAnimator.start();
     }

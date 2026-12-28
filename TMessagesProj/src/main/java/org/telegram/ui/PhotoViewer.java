@@ -2177,6 +2177,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private final static int gallery_menu_savegif = 12;
     private final static int gallery_menu_masks2 = 13;
     private final static int gallery_menu_set_as_main = 14;
+    private final static int gallery_menu_potok_wallpaper = 40;
     private final static int gallery_menu_edit_avatar = 15;
     private final static int gallery_menu_share2 = 16;
     private final static int gallery_menu_speed = 17;
@@ -5713,6 +5714,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     }
                 } else if (id == gallery_menu_share || id == gallery_menu_share2) {
                     onSharePressed();
+                } else if (id == gallery_menu_potok_wallpaper) {
+                    potokSetAsWallpaper();
                 } else if (id == gallery_menu_openin) {
                     try {
                         if (isEmbedVideo) {
@@ -6095,6 +6098,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         galleryGap = menuItem.addColoredGap();
         galleryGap.setColor(0xff181818);
         menuItem.addSubItem(gallery_menu_openin, R.drawable.msg_openin, getString(R.string.OpenInExternalApp)).setColors(0xfffafafa, 0xfffafafa);
+        menuItem.addSubItem(gallery_menu_potok_wallpaper, R.drawable.msg_background, getString(R.string.PotokSetAsBackground)).setColors(0xfffafafa, 0xfffafafa);
+        menuItem.hideSubItem(gallery_menu_potok_wallpaper);
         pipItem = menuItem.addSubItem(gallery_menu_pip, R.drawable.menu_video_pip, getString(R.string.PipMinimize)).setColors(0xfffafafa, 0xfffafafa);
         allMediaItem = menuItem.addSubItem(gallery_menu_showall, R.drawable.msg_media, getString(R.string.ShowAllMedia));
         allMediaItem.setColors(0xfffafafa, 0xfffafafa);
@@ -14174,6 +14179,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         menuItem.hideSubItem(gallery_menu_masks2);
         menuItem.hideSubItem(gallery_menu_edit_avatar);
         menuItem.hideSubItem(gallery_menu_set_as_main);
+        menuItem.hideSubItem(gallery_menu_potok_wallpaper);
         menuItem.hideSubItem(gallery_menu_delete);
         speedItem.setVisibility(View.GONE);
         speedGap.setVisibility(View.GONE);
@@ -14313,6 +14319,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             if (slideshowMessageId == 0) {
                 imagesArr.add(messageObject);
                 menuItem.setSubItemShown(gallery_menu_create_sticker, !noforwards && messageObject.isPhoto() && !messageObject.isLivePhoto());
+                menuItem.setSubItemShown(gallery_menu_potok_wallpaper, parentChatActivity != null && !noforwards && messageObject.isPhoto());
                 if (messageObject.eventId != 0) {
                     needSearchImageInArr = false;
                 } else if (currentAnimation != null) {
@@ -14406,6 +14413,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             }
             MessageObject openingObject = imagesArr.get(index);
             menuItem.setSubItemShown(gallery_menu_create_sticker, !noforwards && openingObject.isPhoto());
+            menuItem.setSubItemShown(gallery_menu_potok_wallpaper, parentChatActivity != null && !noforwards && openingObject.isPhoto());
             if (!openingObject.scheduled && !openingObject.isQuickReply() && !openingObject.isSponsored() && (parentChatActivity == null || !parentChatActivity.isThreadChat())) {
                 opennedFromMedia = parentChatActivity == null;
                 if (parentFragment instanceof ProfileActivity) {
@@ -14710,6 +14718,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
             boolean isInvoice = newMessageObject.isInvoice();
             boolean noforwards = MessagesController.getInstance(currentAccount).isPeerNoForwards(newMessageObject.getDialogId()) || (newMessageObject.messageOwner != null && newMessageObject.messageOwner.noforwards) || newMessageObject.hasRevealedExtendedMedia();
+            menuItem.setSubItemShown(gallery_menu_potok_wallpaper, parentChatActivity != null && !noforwards && newMessageObject.isPhoto());
             if (isVideo && !isLivePhoto) {
                 bottomLayout.setVisibility(View.VISIBLE);
                 bottomLayout.setTag(1);
@@ -18204,6 +18213,22 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             MediaController.getInstance().injectVideoPlayer(videoPlayer, currentMessageObject);
             videoPlayer = null;
         }
+    }
+
+    private void potokSetAsWallpaper() {
+        final ChatActivity chat = parentChatActivity;
+        final MessageObject message = currentMessageObject;
+        if (chat == null || message == null || parentActivity == null) {
+            return;
+        }
+        File photo = FileLoader.getInstance(message.currentAccount).getPathToMessage(message.messageOwner);
+        if (photo == null || !photo.exists()) {
+            PotokChatWallpaper.toastNotLoaded(parentActivity);
+            return;
+        }
+        final String path = photo.getAbsolutePath();
+        closePhoto(false, false);
+        AndroidUtilities.runOnUIThread(() -> PotokChatWallpaper.openPreview(chat, chat.getDialogId(), path, chat::potokReloadWallpaper), 250);
     }
 
     public void closePhoto(boolean animated, boolean fromEditMode) {

@@ -404,4 +404,10 @@
     <string name="PotokUpdateReadyText">Перезапустите приложение, чтобы установить его.</string>
     <string name="PotokUpdateRestart">Перезапустить</string>
     <string name="PotokUpdateLater">Позже</string>
+    <string name="PotokChangeBackground">Изменить фон</string>
+    <string name="PotokResetBackground">Сбросить фон</string>
+    <string name="PotokSetAsBackground">Сделать фоном</string>
+    <string name="PotokForThisChat">Для этого чата</string>
+    <string name="PotokForAllChats">Для всех чатов</string>
+    <string name="PotokPhotoNotLoaded">Сначала загрузите фото</string>
 </resources>

@@ -644,6 +644,10 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         // кольцо рисовалось у края НЕВИДИМОГО большего контейнера, а не у края видимого
         // круга, и палец на перемотке промахивался мимо реальной зоны касания.
         int correctedBigSize = org.telegram.ui.Cells.PotokFeedPostCell.getCorrectedRoundVideoBigSize();
+        // При смене языка/темы экран ленты строится заново на том же фрагменте, а контейнер
+        // кружка переиспользуется и ещё числится ребёнком старого frameLayout. Без отсоединения
+        // addView падает: "The specified child already has a parent".
+        AndroidUtilities.removeFromParent(roundVideoPlayerContainer);
         frameLayout.addView(roundVideoPlayerContainer, new FrameLayout.LayoutParams(
                 correctedBigSize, correctedBigSize));
         // ⚠️ ФИКС (см. комментарий у поля roundVideoHiddenTranslationY выше):

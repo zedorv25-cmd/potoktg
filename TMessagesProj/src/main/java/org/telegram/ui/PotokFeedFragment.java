@@ -2271,7 +2271,9 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
             if (roundVideoPlayingDrawable != null) roundVideoPlayingDrawable.stop();
             return;
         }
-        roundVideoDurationView.setVisibility(View.VISIBLE);
+        // Свой значок поверх видео срезается круглой маской, поэтому не показываем
+        // его: время пишется в значок ячейки.
+        roundVideoDurationView.setVisibility(View.GONE);
         boolean playing = MediaController.getInstance().isPlayingMessage(mo) && !MediaController.getInstance().isMessagePaused();
         int totalSec = 0;
         TLRPC.Document document = mo.getDocument();
@@ -2288,6 +2290,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         } else {
             roundVideoDurationView.setText(org.telegram.messenger.AndroidUtilities.formatShortDuration(totalSec));
         }
+        roundVideoActiveCell.setRoundVideoTimeText(roundVideoDurationView.getText());
         boolean isPlayingNow = MediaController.getInstance().isPlayingMessage(mo);
         roundVideoEqualizerView.setVisibility(isPlayingNow ? View.VISIBLE : View.GONE);
         if (playing) {

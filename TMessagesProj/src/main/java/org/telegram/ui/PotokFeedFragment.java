@@ -1782,7 +1782,8 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
     @Override
     public boolean onFragmentCreate() {
         getNotificationCenter().addObserver(this, NotificationCenter.messagePlayingProgressDidChanged);
-        getNotificationCenter().addObserver(this, NotificationCenter.didSetNewTheme);
+        // Уведомление о смене темы приходит только через глобальный центр.
+        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewTheme);
         getNotificationCenter().addObserver(this, NotificationCenter.didUpdatePollResults);
         getNotificationCenter().addObserver(this, NotificationCenter.messagePlayingDidStart);
         getNotificationCenter().addObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
@@ -1794,7 +1795,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
     public void onFragmentDestroy() {
         AndroidUtilities.cancelRunOnUIThread(debouncedRebuildRunnable);
         getNotificationCenter().removeObserver(this, NotificationCenter.messagePlayingProgressDidChanged);
-        getNotificationCenter().removeObserver(this, NotificationCenter.didSetNewTheme);
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewTheme);
         getNotificationCenter().removeObserver(this, NotificationCenter.didUpdatePollResults);
         getNotificationCenter().removeObserver(this, NotificationCenter.messagePlayingDidStart);
         getNotificationCenter().removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
@@ -1832,6 +1833,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
             if (roundVideoDurationView != null) updateRoundVideoChromeTexts();
         } else if (id == NotificationCenter.didSetNewTheme) {
             updateWallpaper();
+            AndroidUtilities.runOnUIThread(this::applyThemeColors);
         } else if (id == NotificationCenter.didUpdatePollResults) {
             // Тот же паттерн, что и messagePlayingProgressDidChanged выше: центр
             // уведомлений один на фрагмент, а не подписка в каждой отдельной ячейке —
@@ -2324,10 +2326,10 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
             ringPaint.setStyle(Paint.Style.STROKE);
             ringPaint.setStrokeWidth(org.telegram.messenger.AndroidUtilities.dp(2));
             ringPaint.setStrokeCap(Paint.Cap.ROUND);
-            ringPaint.setColor(Color.WHITE);
+            ringPaint.setColor(0xffff8a3d);
             handlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             handlePaint.setStyle(Paint.Style.FILL);
-            handlePaint.setColor(Color.WHITE);
+            handlePaint.setColor(0xffff8a3d);
             setWillNotDraw(false);
         }
 
@@ -2542,6 +2544,11 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
             }
             if (roundVideoRingView != null) roundVideoRingView.invalidate();
             updateRoundVideoChromeTexts();
+            // Кольцо и время проявляются по мере роста круга.
+            float smallScale = 0.7f;
+            float shown = Math.max(0f, Math.min(1f, (scale - smallScale) / (1f - smallScale)));
+            if (roundVideoRingView != null) roundVideoRingView.setAlpha(shown);
+            if (roundVideoDurationView != null) roundVideoDurationView.setAlpha(shown);
         } else {
             roundVideoActiveCell = null;
             // ⚠️ ФИКС: не GONE — см. комментарий у roundVideoHiddenTranslationY.
@@ -2577,6 +2584,30 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
                     MediaController.getInstance().pauseMessage(playing);
                 }
             }
+        }
+    }
+
+    // Шапка и карточки берут цвета только при создании, поэтому после смены темы
+    // перекрашиваем шапку и пересоздаём ячейки, сохраняя место в ленте.
+    private void applyThemeColors() {
+        if (actionBar != null) {
+            actionBar.setBackgroundColor(Theme.getColor(Theme.key_actionBarDefault));
+            actionBar.setTitleColor(Theme.getColor(Theme.key_actionBarDefaultTitle));
+            actionBar.setItemsColor(Theme.getColor(Theme.key_actionBarDefaultIcon), false);
+            actionBar.setItemsBackgroundColor(Theme.getColor(Theme.key_actionBarDefaultSelector), false);
+        }
+        if (listView == null || listView.getAdapter() == null || listViewLayoutManager == null) {
+            return;
+        }
+        int position = listViewLayoutManager.findFirstVisibleItemPosition();
+        View first = position == RecyclerView.NO_POSITION ? null : listViewLayoutManager.findViewByPosition(position);
+        int offset = first == null ? 0 : first.getTop() - listView.getPaddingTop();
+        RecyclerView.Adapter adapter = listView.getAdapter();
+        listView.setAdapter(null);
+        listView.getRecycledViewPool().clear();
+        listView.setAdapter(adapter);
+        if (position != RecyclerView.NO_POSITION) {
+            listViewLayoutManager.scrollToPositionWithOffset(position, offset);
         }
     }
 

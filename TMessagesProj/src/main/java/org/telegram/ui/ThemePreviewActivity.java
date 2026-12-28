@@ -344,6 +344,8 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
 
     private WallpaperActivityDelegate delegate;
     long dialogId;
+    // typefeed: кнопки «Для этого чата» / «Для всех чатов».
+    public boolean potokMode;
     boolean self = true;
     private boolean shouldShowDayNightIcon;
     private boolean shouldShowBrightnessControll;
@@ -761,7 +763,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) listView2.getLayoutParams();
                 layoutParams.topMargin = actionBarHeight;
                 if (screenType == SCREEN_TYPE_CHANGE_BACKGROUND) {
-                    listView2.setPadding(0, dp(4), 0, dp(12 + 48 + 12 + (!self && dialogId > 0 ? 48 + 10 : 0)) - 12 + (insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0));
+                    listView2.setPadding(0, dp(4), 0, dp(12 + 48 + 12 + (potokMode || !self && dialogId > 0 ? 48 + 10 : 0)) - 12 + (insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0));
                 }
                 listView2.measure(MeasureSpec.makeMeasureSpec(widthSize, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(heightSize - layoutParams.bottomMargin, MeasureSpec.EXACTLY));
 
@@ -781,7 +783,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 if (bottomOverlayChat != null) {
                     bottomOverlayChat.setPadding(dp(12), dp(12), dp(12), dp(12) + (insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0));
                     layoutParams = (FrameLayout.LayoutParams) bottomOverlayChat.getLayoutParams();
-                    layoutParams.height = dp(12 + 48 + 12 + (!self && dialogId > 0 ? 48 + 10 : 0)) + (insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0);
+                    layoutParams.height = dp(12 + 48 + 12 + (potokMode || !self && dialogId > 0 ? 48 + 10 : 0)) + (insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0);
                     measureChildWithMargins(bottomOverlayChat, widthMeasureSpec, 0, heightMeasureSpec, 0);
                 }
                 if (sheetDrawable != null) {
@@ -1324,7 +1326,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
         listView2.setVerticalScrollBarEnabled(true);
         listView2.setOverScrollMode(RecyclerListView.OVER_SCROLL_NEVER);
         if (screenType == SCREEN_TYPE_CHANGE_BACKGROUND) {
-            listView2.setPadding(0, dp(4), 0, dp(12 + 48 + 12 + (!self && dialogId > 0 ? 48 + 10 : 0)) - 12 + (insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0));
+            listView2.setPadding(0, dp(4), 0, dp(12 + 48 + 12 + (potokMode || !self && dialogId > 0 ? 48 + 10 : 0)) - 12 + (insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0));
         } else if (screenType == SCREEN_TYPE_ACCENT_COLOR) {
             listView2.setPadding(0, dp(4), 0, dp(16));
         } else {
@@ -1457,9 +1459,22 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 applyButton1 = new BlurButton(context);
                 ScaleStateListAnimator.apply(applyButton1, 0.033f, 1.2f);
                 updateApplyButton1(false);
-                applyButton1.setOnClickListener(view -> applyWallpaperBackground(false));
+                applyButton1.setOnClickListener(view -> {
+                    if (potokMode) {
+                        potokApplyForChat();
+                    } else {
+                        applyWallpaperBackground(false);
+                    }
+                });
 
-                if (dialogId > 0 && !self && serverWallpaper == null) {
+                if (potokMode) {
+                    applyButton2 = new BlurButton(context);
+                    ScaleStateListAnimator.apply(applyButton2, 0.033f, 1.2f);
+                    applyButton2.setText(LocaleController.getString(R.string.PotokForAllChats));
+                    applyButton2.setOnClickListener(view -> potokApplyForAll());
+                    bottomOverlayChat.addView(applyButton1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 48 + 10));
+                    bottomOverlayChat.addView(applyButton2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
+                } else if (dialogId > 0 && !self && serverWallpaper == null) {
                     applyButton2 = new BlurButton(context);
                     ScaleStateListAnimator.apply(applyButton2, 0.033f, 1.2f);
                     TLRPC.User user = getMessagesController().getUser(dialogId);
@@ -2397,7 +2412,9 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
     }
 
     private void updateApplyButton1(boolean animated) {
-        if (dialogId > 0) {
+        if (potokMode) {
+            applyButton1.setText(LocaleController.getString(R.string.PotokForThisChat));
+        } else if (dialogId > 0) {
             applyButton1.setText(LocaleController.getString(R.string.ApplyWallpaperForMe));
         } else if (dialogId < 0) {
             TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
@@ -2430,6 +2447,28 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
             return getMessagesController().channelCustomWallpaperLevelMin;
         }
         return getMessagesController().groupCustomWallpaperLevelMin;
+    }
+
+    // Личный чат: штатный фон Telegram (у себя, собеседнику уходит предложение).
+    // Группы, каналы и «Избранное»: локально, только на этом устройстве.
+    private void potokApplyForChat() {
+        if (dialogId > 0 && !self && !org.telegram.messenger.DialogObject.isEncryptedDialog(dialogId)) {
+            applyWallpaperBackground(false);
+            return;
+        }
+        Bitmap bitmap = isBlurred && blurredBitmap != null ? blurredBitmap : currentWallpaperBitmap;
+        PotokChatWallpaper.save(currentAccount, dialogId, bitmap, shouldShowBrightnessControll ? dimAmount : 0);
+        if (delegate != null) {
+            delegate.didSetNewBackground(null);
+        }
+        finishFragment();
+    }
+
+    private void potokApplyForAll() {
+        PotokChatWallpaper.clear(currentAccount, dialogId);
+        dialogId = 0;
+        self = true;
+        applyWallpaperBackground(false);
     }
 
     private void applyWallpaperBackground(boolean forBoth) {

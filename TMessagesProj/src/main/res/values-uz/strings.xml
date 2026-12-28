@@ -130,4 +130,14 @@
     <string name="PotokTranslateFailed">Tarjima qilib boʻlmadi. Aloqani tekshiring</string>
     <string name="PotokAiLimit">Kunlik AI tarjima limiti tugadi, oddiy tarjima ishlatiladi</string>
     <string name="PotokAiMark">AI</string>
+    <string name="PotokChangeBackground">Fonni oʻzgartirish</string>
+    <string name="PotokResetBackground">Fonni tiklash</string>
+    <string name="PotokSetAsBackground">Fon qilish</string>
+    <string name="PotokForThisChat">Shu chat uchun</string>
+    <string name="PotokForAllChats">Barcha chatlar uchun</string>
+    <string name="PotokPhotoNotLoaded">Avval rasmni yuklab oling</string>
+    <string name="PotokUpdateReady">Yangilanish yuklab olindi</string>
+    <string name="PotokUpdateReadyText">Uni oʻrnatish uchun ilovani qayta ishga tushiring.</string>
+    <string name="PotokUpdateRestart">Qayta ishga tushirish</string>
+    <string name="PotokUpdateLater">Keyinroq</string>
 </resources>

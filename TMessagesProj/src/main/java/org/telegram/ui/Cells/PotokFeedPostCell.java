@@ -352,6 +352,12 @@ public class PotokFeedPostCell extends LinearLayout {
     // Контейнер mutually exclusive с carouselView/audioContainer — 1:1 с тем, как уже
     // работает audioContainer (см. isVoiceOrMusic в setPost()).
     private final FrameLayout roundVideoContainer;
+    // Фон карточки: во время открытого кружка перекрашивается в цвет из обложки.
+    private final android.graphics.drawable.GradientDrawable cardBubble;
+    private android.animation.ValueAnimator roundCardAnimator;
+    private float roundCardTint = 0f;
+    private int roundCardColor = 0xff22262c;
+    private int roundVideoBaseBottomMargin;
     private final BackupImageView roundVideoImage;
     private final TextView roundVideoDurationView;
     // Кольцо-прогресс, точка-ручка и эквалайзер переехали в плавающий
@@ -687,6 +693,7 @@ public class PotokFeedPostCell extends LinearLayout {
         bubble.setColor(Theme.getColor(Theme.key_chat_inBubble, resourcesProvider));
         bubble.setCornerRadius(dp(org.telegram.messenger.SharedConfig.bubbleRadius));
         setBackground(new android.graphics.drawable.InsetDrawable(bubble, 0, 0, dp(SIDE_DP), 0));
+        cardBubble = bubble;
         setPadding(0, 0, dp(SIDE_DP), 0);
         setClipToPadding(false);
 
@@ -1039,6 +1046,7 @@ public class PotokFeedPostCell extends LinearLayout {
         roundVideoContainerLp.topMargin = dp(10);
         roundVideoContainerLp.rightMargin = dp(8);
         addView(roundVideoContainer, roundVideoContainerLp);
+        roundVideoBaseBottomMargin = roundVideoContainerLp.bottomMargin;
 
         roundVideoImage = new BackupImageView(context);
         // ⚠️ ФИКС (эта сессия, часть 2, реальная причина обрезки после 3
@@ -1783,6 +1791,7 @@ public class PotokFeedPostCell extends LinearLayout {
             // на осознанный тап пользователя (см. openRoundVideo/closeRoundVideo),
             // а не при переиспользовании ViewHolder'а на новый пост.
             applyRoundVideoScale(!roundVideoOpened, false);
+            setRoundCardOpened(roundVideoOpened, false);
             if (!sameRoundVideo && roundVideoMo.getId() == Long.MIN_VALUE) {
             }
 
@@ -2042,6 +2051,7 @@ public class PotokFeedPostCell extends LinearLayout {
         roundVideoAutoplayTried = false;
         roundVideoOpened = false;
         roundVideoImage.getImageReceiver().setImageBitmap((Drawable) null);
+        setRoundCardOpened(false, false);
     }
 
     /**
@@ -2078,7 +2088,7 @@ public class PotokFeedPostCell extends LinearLayout {
         // плавно растёт уже внутри него. При ЗАКРЫТИИ — наоборот: место остаётся
         // большим, пока круг плавно сжимается, и уменьшается ТОЛЬКО в конце
         // анимации — иначе контент под постом дёрнется раньше, чем круг уменьшится.
-        if (!small) {
+        if (!small && !animated) {
             setRoundVideoContainerLayoutSize(roundVideoBigSize);
         }
         if (animated) {
@@ -2098,10 +2108,12 @@ public class PotokFeedPostCell extends LinearLayout {
                 roundVideoContainer.setScaleX(compensation);
                 roundVideoContainer.setScaleY(compensation);
             }
+            // Место под кружок растёт и сжимается вместе с ним, а не скачком.
+            setRoundVideoReservedScale(roundVideoContainer.getScaleX());
             roundVideoContainer.animate()
                     .scaleX(target).scaleY(target)
-                    .setDuration(250)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                    .setDuration(380)
+                    .setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT)
                     .setUpdateListener(anim -> {
                         // ⚠️ ФИКС (см. чат — гипотеза "полумесяц" от обрезки outline
                         // самой ячейки, не маски круга): setClipToOutline(true) на
@@ -2113,13 +2125,12 @@ public class PotokFeedPostCell extends LinearLayout {
                         // это не гарантировано на всех версиях/устройствах. Форсируем
                         // инвалидацию на каждый кадр анимации — дёшево, не может сломать
                         // ничего, что уже работало.
+                        setRoundVideoReservedScale(roundVideoContainer.getScaleX());
                         invalidateOutline();
                         if (onRoundVideoVisualScaleChanged != null) onRoundVideoVisualScaleChanged.run();
                     })
                     .withEndAction(() -> {
-                        if (small) {
-                            setRoundVideoContainerLayoutSize(roundVideoSmallSize);
-                        }
+                        setRoundVideoContainerLayoutSize(small ? roundVideoSmallSize : roundVideoBigSize);
                         // ⚠️ (эта сессия, часть 2): анимация доехала — фиксируем
                         // реальный размер картинки под итоговое состояние и сбрасываем
                         // scale в 1. Состояние покоя больше не зависит от transform'а —
@@ -2189,11 +2200,103 @@ public class PotokFeedPostCell extends LinearLayout {
     // передано (roundVideoSmallSize/roundVideoBigSize), без побочных
     // добавок.
     private void setRoundVideoContainerLayoutSize(int size) {
-        ViewGroup.LayoutParams lp = roundVideoContainer.getLayoutParams();
-        if (lp != null && lp.height != size) {
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) roundVideoContainer.getLayoutParams();
+        if (lp != null && (lp.height != size || lp.bottomMargin != roundVideoBaseBottomMargin)) {
             lp.height = size;
+            lp.bottomMargin = roundVideoBaseBottomMargin;
             roundVideoContainer.setLayoutParams(lp);
         }
+    }
+
+    // Высота контейнера остаётся большой (иначе круг обрежется), а лишнее место
+    // убирается отрицательным нижним отступом.
+    private void setRoundVideoReservedScale(float scale) {
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) roundVideoContainer.getLayoutParams();
+        if (lp == null) return;
+        lp.height = roundVideoBigSize;
+        lp.bottomMargin = roundVideoBaseBottomMargin + Math.round(roundVideoBigSize * scale) - roundVideoBigSize;
+        roundVideoContainer.setLayoutParams(lp);
+    }
+
+    private void setRoundCardOpened(boolean opened, boolean animated) {
+        if (roundCardAnimator != null) {
+            roundCardAnimator.cancel();
+            roundCardAnimator = null;
+        }
+        // Значок длительности в ячейке прячем: во время игры есть свой, поверх видео.
+        roundVideoDurationView.animate().cancel();
+        if (animated) {
+            roundVideoDurationView.animate().alpha(opened ? 0f : 1f).setDuration(180).start();
+        } else {
+            roundVideoDurationView.setAlpha(opened ? 0f : 1f);
+        }
+        if (opened) {
+            roundCardColor = pickRoundCardColor();
+        }
+        float target = opened ? 1f : 0f;
+        if (!animated) {
+            if (roundCardTint != target) {
+                applyRoundCardTint(target);
+            }
+            return;
+        }
+        roundCardAnimator = android.animation.ValueAnimator.ofFloat(roundCardTint, target);
+        roundCardAnimator.setDuration(380);
+        roundCardAnimator.addUpdateListener(a -> applyRoundCardTint((float) a.getAnimatedValue()));
+        roundCardAnimator.start();
+    }
+
+    // Средний цвет обложки, приглушённый и притемнённый, чтобы белый текст читался.
+    private int pickRoundCardColor() {
+        android.graphics.Bitmap bitmap = null;
+        if (roundVideoMessageObject != null && roundVideoMessageObject.strippedThumb != null) {
+            bitmap = roundVideoMessageObject.strippedThumb.getBitmap();
+        }
+        if (bitmap == null) {
+            bitmap = roundVideoImage.getImageReceiver().getBitmap();
+        }
+        if (bitmap == null || bitmap.isRecycled() || bitmap.getConfig() == android.graphics.Bitmap.Config.HARDWARE) {
+            return 0xff22262c;
+        }
+        long r = 0, g = 0, b = 0;
+        for (int x = 0; x < 8; x++) {
+            for (int y = 0; y < 8; y++) {
+                int c = bitmap.getPixel(x * (bitmap.getWidth() - 1) / 7, y * (bitmap.getHeight() - 1) / 7);
+                r += Color.red(c);
+                g += Color.green(c);
+                b += Color.blue(c);
+            }
+        }
+        float[] hsv = new float[3];
+        Color.RGBToHSV((int) (r / 64), (int) (g / 64), (int) (b / 64), hsv);
+        hsv[1] = Math.min(hsv[1], 0.45f);
+        hsv[2] = 0.26f;
+        return Color.HSVToColor(hsv);
+    }
+
+    private void applyRoundCardTint(float t) {
+        roundCardTint = t;
+        cardBubble.setColor(mix(Theme.key_chat_inBubble, roundCardColor, t));
+        titleView.setTextColor(mix(Theme.key_windowBackgroundWhiteBlackText, Color.WHITE, t));
+        int gray = mix(Theme.key_windowBackgroundWhiteGrayText, 0xb3ffffff, t);
+        timeView.setTextColor(gray);
+        viewsView.setTextColor(gray);
+        viewsIcon.setColorFilter(gray);
+        menuButton.setColorFilter(gray);
+        textView.setTextColor(mix(Theme.key_chat_messageTextIn, Color.WHITE, t));
+        int instant = mix(Theme.key_chat_inInstant, Color.WHITE, t);
+        commentsView.setTextColor(instant);
+        ViewGroup line = (ViewGroup) commentsIcon.getParent();
+        for (int i = 0; line != null && i < line.getChildCount(); i++) {
+            if (line.getChildAt(i) instanceof ImageView) {
+                ((ImageView) line.getChildAt(i)).setColorFilter(instant);
+            }
+        }
+        invalidate();
+    }
+
+    private int mix(int themeKey, int color, float t) {
+        return androidx.core.graphics.ColorUtils.blendARGB(Theme.getColor(themeKey), color, t);
     }
 
     /**
@@ -2256,6 +2359,7 @@ public class PotokFeedPostCell extends LinearLayout {
         }
         roundVideoOpened = opened;
         applyRoundVideoScale(!opened, animated);
+        setRoundCardOpened(opened, animated);
         if (opened) {
             // Передаём управление "громкому" MediaController-плееру фрагмента —
             // останавливаем свой беззвучный ImageReceiver-луп, чтобы не декодировать

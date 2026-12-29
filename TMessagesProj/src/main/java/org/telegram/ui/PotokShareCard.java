@@ -25,7 +25,6 @@ public class PotokShareCard {
 
     private static final String STORE_URL = "https://play.google.com/store/apps/details?id=app.potok.messenger";
     private static final int MAX_TEXT = 4096;
-    private static final String WORD = "typefeed";
 
     private static android.content.SharedPreferences prefs() {
         return org.telegram.messenger.ApplicationLoader.applicationContext
@@ -124,17 +123,14 @@ public class PotokShareCard {
         }
 
         void footer() {
-            String footer = LocaleController.getString(R.string.PotokShareSentFrom);
+            // Адрес пишется открыто: по спрятанной за словом ссылке Telegram
+            // спрашивает подтверждение, и это выглядит подозрительно.
+            String footer = LocaleController.getString(R.string.PotokShareSentFrom) + " · Google Play:\n" + STORE_URL;
             text.append("\n\n");
             int start = text.length();
             text.append(footer);
             add(new TLRPC.TL_messageEntityBlockquote(), start, footer.length());
-            int word = footer.indexOf(WORD);
-            if (word >= 0) {
-                TLRPC.TL_messageEntityTextUrl link = new TLRPC.TL_messageEntityTextUrl();
-                link.url = STORE_URL;
-                add(link, start + word, WORD.length());
-            }
+            add(new TLRPC.TL_messageEntityUrl(), start + footer.length() - STORE_URL.length(), STORE_URL.length());
         }
     }
 
@@ -262,12 +258,18 @@ public class PotokShareCard {
         }
         String text = message.message;
         for (TLRPC.MessageEntity e : message.entities) {
-            if (e instanceof TLRPC.TL_messageEntityTextUrl && STORE_URL.equals(e.url)
-                    && e.offset >= 0 && e.offset + e.length == text.length()) {
-                int cut = text.lastIndexOf('\n', e.offset);
-                if (cut < 0) {
-                    return text;
-                }
+            if (e.offset < 0 || e.offset + e.length != text.length()) {
+                continue;
+            }
+            int cut = -1;
+            if (e instanceof TLRPC.TL_messageEntityUrl && STORE_URL.equals(text.substring(e.offset))) {
+                // Подпись с открытой ссылкой: отделена от поста пустой строкой.
+                cut = text.lastIndexOf("\n\n", e.offset);
+            } else if (e instanceof TLRPC.TL_messageEntityTextUrl && STORE_URL.equals(e.url)) {
+                // Подпись прошлой версии: ссылка спрятана за словом typefeed.
+                cut = text.lastIndexOf('\n', e.offset);
+            }
+            if (cut >= 0) {
                 while (cut > 0 && text.charAt(cut - 1) == '\n') {
                     cut--;
                 }

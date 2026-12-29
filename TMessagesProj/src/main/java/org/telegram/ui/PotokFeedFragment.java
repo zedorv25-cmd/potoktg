@@ -1100,6 +1100,14 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         feedbackItem.setMinimumWidth(AndroidUtilities.dp(220));
         layout.addView(feedbackItem);
 
+        TextCheckCell signatureCell = new TextCheckCell(context, 16);
+        signatureCell.setTextAndCheck(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.PotokShareToggle), PotokShareCard.isEnabled(), false);
+        signatureCell.setOnClickListener(v -> {
+            boolean newValue = !PotokShareCard.isEnabled();
+            PotokShareCard.setEnabled(newValue);
+            ((TextCheckCell) v).setChecked(newValue);
+        });
+        layout.addView(signatureCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
         threeDotsMenuWindow = new ActionBarPopupWindow(layout, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
         threeDotsMenuWindow.setFocusable(true);
         threeDotsMenuWindow.setOutsideTouchable(true);

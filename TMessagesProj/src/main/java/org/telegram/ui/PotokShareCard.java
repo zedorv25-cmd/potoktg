@@ -1,101 +1,70 @@
 package org.telegram.ui;
 
-import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.Rect;
-import android.graphics.RectF;
-import android.graphics.Typeface;
 import android.os.Bundle;
-import android.text.Layout;
-import android.text.StaticLayout;
-import android.text.TextPaint;
 import android.text.TextUtils;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
 import android.widget.Toast;
 
-import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.FileLoader;
-import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.LayoutHelper;
 
-import java.io.File;
-import java.io.FileOutputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 
 /**
- * «Конверт»: пост канала картинкой-карточкой, под ней ссылка на оригинал и
- * кликабельное слово typefeed (страница приложения в Google Play).
- * Получателю наше приложение не нужно: это обычное фото с подписью.
+ * «Конверт»: копия поста канала обычным сообщением. Сверху название канала
+ * (ссылка на пост), внизу цитата «Переслано из typefeed» со ссылкой на Play.
+ * В typefeed у получателя эта нижняя цитата не показывается.
  */
 public class PotokShareCard {
 
     private static final String STORE_URL = "https://play.google.com/store/apps/details?id=app.potok.messenger";
-    private static final int WIDTH = 1080;
-    private static final int PAD = 48;
+    private static final int MAX_TEXT = 4096;
+    private static final String WORD = "typefeed";
 
-    public static void show(BaseFragment fragment, TLRPC.Chat channel, ArrayList<MessageObject> messages, CharSequence text, String postUrl) {
-        if (fragment == null || fragment.getParentActivity() == null || channel == null || messages == null || messages.isEmpty()) {
-            return;
-        }
-        Context context = fragment.getParentActivity();
-        try {
-            Bitmap media = loadMedia(messages);
-            if (media == null && TextUtils.isEmpty(text)) {
-                Toast.makeText(context, LocaleController.getString(R.string.PotokPhotoNotLoaded), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            Bitmap card = draw(channel, messages.get(0), media, text);
-            File file = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "potok_card_" + Utilities.random.nextInt() + ".jpg");
-            FileOutputStream stream = new FileOutputStream(file);
-            card.compress(Bitmap.CompressFormat.JPEG, 92, stream);
-            stream.close();
-
-            String word = "typefeed";
-            String caption = String.format(LocaleController.getString(R.string.PotokShareSource), postUrl)
-                    + "\n" + LocaleController.getString(R.string.PotokShareSentFrom);
-
-            LinearLayout box = new LinearLayout(context);
-            box.setOrientation(LinearLayout.VERTICAL);
-            ImageView image = new ImageView(context);
-            image.setAdjustViewBounds(true);
-            image.setImageBitmap(card);
-            box.addView(image, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 20, 0, 20, 8));
-            TextView captionView = new TextView(context);
-            captionView.setTextSize(14);
-            captionView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-            captionView.setText(caption);
-            box.addView(captionView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 20, 0, 20, 0));
-            ScrollView scroll = new ScrollView(context);
-            scroll.addView(box);
-
-            AlertDialog.Builder builder = new AlertDialog.Builder(context);
-            builder.setTitle(LocaleController.getString(R.string.PotokShareCard));
-            builder.setView(scroll);
-            builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-            builder.setPositiveButton(LocaleController.getString(R.string.PotokShareSend),
-                    (d, w) -> pickChat(fragment, file, caption, word));
-            fragment.showDialog(builder.create());
-        } catch (Throwable e) {
-            FileLog.e(e);
-        }
+    private static android.content.SharedPreferences prefs() {
+        return org.telegram.messenger.ApplicationLoader.applicationContext
+                .getSharedPreferences("potok_share", android.content.Context.MODE_PRIVATE);
     }
 
-    private static void pickChat(BaseFragment fragment, File file, String caption, String word) {
+    /** Подпись включена по умолчанию; выключается в меню ленты. */
+    public static boolean isEnabled() {
+        return prefs().getBoolean("signature", true);
+    }
+
+    public static void setEnabled(boolean enabled) {
+        prefs().edit().putBoolean("signature", enabled).apply();
+    }
+
+    /** Можно ли отправить пост копией (опросы, стикеры, платные медиа и т.п. нельзя). */
+    public static boolean supports(ArrayList<MessageObject> messages) {
+        if (messages == null || messages.isEmpty()) {
+            return false;
+        }
+        for (MessageObject mo : messages) {
+            TLRPC.MessageMedia media = mo.messageOwner.media;
+            boolean plain = media == null || media instanceof TLRPC.TL_messageMediaEmpty || media instanceof TLRPC.TL_messageMediaWebPage;
+            boolean photo = media instanceof TLRPC.TL_messageMediaPhoto && media.photo instanceof TLRPC.TL_photo;
+            boolean document = media instanceof TLRPC.TL_messageMediaDocument && media.document instanceof TLRPC.TL_document
+                    && !mo.isSticker() && !mo.isAnimatedSticker();
+            if (!plain && !photo && !document || media != null && media.ttl_seconds != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static void share(BaseFragment fragment, TLRPC.Chat channel, ArrayList<MessageObject> messages, String postUrl) {
+        if (fragment == null || channel == null || postUrl == null || !supports(messages)) {
+            return;
+        }
+        ArrayList<MessageObject> posts = new ArrayList<>(messages);
+        posts.sort((a, b) -> Integer.compare(a.getId(), b.getId()));
         Bundle args = new Bundle();
         args.putBoolean("onlySelect", true);
         args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
@@ -106,126 +75,205 @@ public class PotokShareCard {
                 return false;
             }
             for (int i = 0; i < dids.size(); i++) {
-                ArrayList<TLRPC.MessageEntity> entities = new ArrayList<>();
-                int start = caption.lastIndexOf(word);
-                if (start >= 0) {
-                    TLRPC.TL_messageEntityTextUrl link = new TLRPC.TL_messageEntityTextUrl();
-                    link.offset = start;
-                    link.length = word.length();
-                    link.url = STORE_URL;
-                    entities.add(link);
+                if (!send(fragment1, channel, posts, postUrl, dids.get(i).dialogId, notify, scheduleDate)) {
+                    Toast.makeText(fragment1.getParentActivity(), LocaleController.getString(R.string.PotokShareTooLong), Toast.LENGTH_LONG).show();
+                    break;
                 }
-                SendMessagesHelper.prepareSendingPhoto(fragment1.getAccountInstance(), file.getAbsolutePath(), null, null,
-                        dids.get(i).dialogId, null, null, null, null, entities, null, null, 0, null, null,
-                        notify, scheduleDate, 0, false, caption, null, 0, 0, 0);
             }
             fragment1.finishFragment();
             return true;
         });
         fragment.presentFragment(picker);
+        // Мелкая строка под заголовком: человек знает, что к посту добавится подпись.
+        if (picker.getActionBar() != null) {
+            picker.getActionBar().setSubtitle(LocaleController.getString(R.string.PotokShareSubtitle));
+        }
     }
 
-    // Фото поста, а для видео и кружка — кадр из обложки.
-    private static Bitmap loadMedia(ArrayList<MessageObject> messages) {
-        for (MessageObject mo : messages) {
-            if (mo.photoThumbs == null || mo.photoThumbs.isEmpty()) {
-                continue;
+    private static class Text {
+        final StringBuilder text = new StringBuilder();
+        final ArrayList<TLRPC.MessageEntity> entities = new ArrayList<>();
+
+        void add(TLRPC.MessageEntity entity, int offset, int length) {
+            entity.offset = offset;
+            entity.length = length;
+            entities.add(entity);
+        }
+
+        void title(String title, String url) {
+            text.append(title);
+            TLRPC.TL_messageEntityTextUrl link = new TLRPC.TL_messageEntityTextUrl();
+            link.url = url;
+            add(link, 0, title.length());
+            add(new TLRPC.TL_messageEntityBold(), 0, title.length());
+        }
+
+        void body(String body, ArrayList<TLRPC.MessageEntity> source, boolean premium) {
+            if (TextUtils.isEmpty(body)) {
+                return;
             }
-            TLRPC.PhotoSize size = FileLoader.getClosestPhotoSizeWithSize(mo.photoThumbs, 1280);
-            File file = mo.isPhoto()
-                    ? FileLoader.getInstance(mo.currentAccount).getPathToMessage(mo.messageOwner)
-                    : FileLoader.getInstance(mo.currentAccount).getPathToAttach(size, true);
-            if (file != null && file.exists()) {
-                BitmapFactory.Options options = new BitmapFactory.Options();
-                options.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(file.getAbsolutePath(), options);
-                options.inSampleSize = Math.max(1, options.outWidth / WIDTH);
-                options.inJustDecodeBounds = false;
-                Bitmap bitmap = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
-                if (bitmap != null) {
-                    return bitmap;
+            text.append('\n');
+            int shift = text.length();
+            text.append(body);
+            for (TLRPC.MessageEntity e : source) {
+                TLRPC.MessageEntity copy = copyOf(e, premium);
+                if (copy != null) {
+                    add(copy, e.offset + shift, e.length);
                 }
             }
-            if (mo.strippedThumb != null && mo.strippedThumb.getBitmap() != null) {
-                return mo.strippedThumb.getBitmap();
+        }
+
+        void footer() {
+            String footer = LocaleController.getString(R.string.PotokShareSentFrom);
+            text.append("\n\n");
+            int start = text.length();
+            text.append(footer);
+            add(new TLRPC.TL_messageEntityBlockquote(), start, footer.length());
+            int word = footer.indexOf(WORD);
+            if (word >= 0) {
+                TLRPC.TL_messageEntityTextUrl link = new TLRPC.TL_messageEntityTextUrl();
+                link.url = STORE_URL;
+                add(link, start + word, WORD.length());
             }
+        }
+    }
+
+    private static TLRPC.MessageEntity copyOf(TLRPC.MessageEntity e, boolean premium) {
+        if (e instanceof TLRPC.TL_messageEntityBold) return new TLRPC.TL_messageEntityBold();
+        if (e instanceof TLRPC.TL_messageEntityItalic) return new TLRPC.TL_messageEntityItalic();
+        if (e instanceof TLRPC.TL_messageEntityUnderline) return new TLRPC.TL_messageEntityUnderline();
+        if (e instanceof TLRPC.TL_messageEntityStrike) return new TLRPC.TL_messageEntityStrike();
+        if (e instanceof TLRPC.TL_messageEntitySpoiler) return new TLRPC.TL_messageEntitySpoiler();
+        if (e instanceof TLRPC.TL_messageEntityCode) return new TLRPC.TL_messageEntityCode();
+        if (e instanceof TLRPC.TL_messageEntityBlockquote) return new TLRPC.TL_messageEntityBlockquote();
+        if (e instanceof TLRPC.TL_messageEntityPre) {
+            TLRPC.TL_messageEntityPre pre = new TLRPC.TL_messageEntityPre();
+            pre.language = e.language;
+            return pre;
+        }
+        if (e instanceof TLRPC.TL_messageEntityTextUrl) {
+            TLRPC.TL_messageEntityTextUrl link = new TLRPC.TL_messageEntityTextUrl();
+            link.url = e.url;
+            return link;
+        }
+        if (premium && e instanceof TLRPC.TL_messageEntityCustomEmoji) {
+            TLRPC.TL_messageEntityCustomEmoji emoji = new TLRPC.TL_messageEntityCustomEmoji();
+            emoji.document_id = ((TLRPC.TL_messageEntityCustomEmoji) e).document_id;
+            emoji.document = ((TLRPC.TL_messageEntityCustomEmoji) e).document;
+            return emoji;
         }
         return null;
     }
 
-    private static TextPaint textPaint(int size, int color, boolean bold) {
-        TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        paint.setTextSize(size);
-        paint.setColor(color);
-        if (bold) {
-            paint.setTypeface(Typeface.DEFAULT_BOLD);
-        }
-        return paint;
-    }
+    private static boolean send(BaseFragment fragment, TLRPC.Chat channel, ArrayList<MessageObject> posts, String postUrl,
+                                long dialogId, boolean notify, int scheduleDate) {
+        SendMessagesHelper helper = fragment.getSendMessagesHelper();
+        boolean premium = fragment.getUserConfig().isPremium();
+        String title = channel.title == null ? "" : channel.title;
 
-    private static Bitmap draw(TLRPC.Chat channel, MessageObject message, Bitmap media, CharSequence text) {
-        int textWidth = WIDTH - PAD * 2;
-        StaticLayout body = null;
-        if (!TextUtils.isEmpty(text)) {
-            String plain = text.toString().trim();
-            TextPaint paint = textPaint(42, 0xff1a1d21, false);
-            int maxLines = media == null ? 24 : 10;
-            body = new StaticLayout(plain, paint, textWidth, Layout.Alignment.ALIGN_NORMAL, 1.15f, 0, false);
-            if (body.getLineCount() > maxLines) {
-                String cut = plain.substring(0, Math.max(0, body.getLineEnd(maxLines - 1) - 2)).trim() + "…";
-                body = new StaticLayout(cut, paint, textWidth, Layout.Alignment.ALIGN_NORMAL, 1.15f, 0, false);
+        String body = "";
+        ArrayList<TLRPC.MessageEntity> bodyEntities = new ArrayList<>();
+        ArrayList<MessageObject> media = new ArrayList<>();
+        for (MessageObject mo : posts) {
+            if (body.isEmpty() && !TextUtils.isEmpty(mo.messageOwner.message)) {
+                body = mo.messageOwner.message;
+                bodyEntities = mo.messageOwner.entities;
+            }
+            if (mo.messageOwner.media instanceof TLRPC.TL_messageMediaPhoto || mo.messageOwner.media instanceof TLRPC.TL_messageMediaDocument) {
+                media.add(mo);
             }
         }
-        int header = 176;
-        int mediaHeight = 0;
-        if (media != null) {
-            mediaHeight = Math.min(1350, Math.round(WIDTH * (media.getHeight() / (float) media.getWidth())));
-        }
-        int bodyHeight = body == null ? 0 : body.getHeight() + PAD * 2;
-        int footer = 120;
-        Bitmap card = Bitmap.createBitmap(WIDTH, header + mediaHeight + bodyHeight + footer, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(card);
-        canvas.drawColor(0xffffffff);
 
-        // Шапка: буква канала, название и дата.
-        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fill.setColor(0xff35424a);
-        canvas.drawCircle(PAD + 44, 88, 44, fill);
-        String title = channel.title == null ? "" : channel.title;
-        TextPaint letter = textPaint(44, 0xffffffff, true);
-        letter.setTextAlign(Paint.Align.CENTER);
-        if (title.length() > 0) {
-            canvas.drawText(title.substring(0, title.offsetByCodePoints(0, 1)).toUpperCase(), PAD + 44, 104, letter);
-        }
-        TextPaint titlePaint = textPaint(42, 0xff1a1d21, true);
-        CharSequence shortTitle = TextUtils.ellipsize(title, titlePaint, WIDTH - PAD * 2 - 116, TextUtils.TruncateAt.END);
-        canvas.drawText(shortTitle, 0, shortTitle.length(), PAD + 116, 80, titlePaint);
-        canvas.drawText(LocaleController.formatDateAudio(message.messageOwner.date, true), PAD + 116, 128, textPaint(32, 0xff777777, false));
+        Text full = new Text();
+        full.title(title, postUrl);
+        full.body(body, bodyEntities, premium);
+        full.footer();
 
-        int y = header;
-        if (media != null) {
-            float scale = Math.max(WIDTH / (float) media.getWidth(), mediaHeight / (float) media.getHeight());
-            int srcW = Math.round(WIDTH / scale);
-            int srcH = Math.round(mediaHeight / scale);
-            int left = (media.getWidth() - srcW) / 2;
-            int top = (media.getHeight() - srcH) / 2;
-            canvas.drawBitmap(media, new Rect(left, top, left + srcW, top + srcH), new RectF(0, y, WIDTH, y + mediaHeight), new Paint(Paint.FILTER_BITMAP_FLAG));
-            y += mediaHeight;
+        // Подпись под медиа короче обычного сообщения; у кружка подписи нет вовсе.
+        boolean round = !media.isEmpty() && media.get(0).isRoundVideo();
+        int captionLimit = MessagesController.getInstance(fragment.getCurrentAccount()).getCaptionMaxLengthLimit();
+        boolean asCaption = !media.isEmpty() && !round && full.text.length() <= captionLimit;
+
+        Text message = null;
+        Text caption = null;
+        if (asCaption) {
+            caption = full;
+        } else if (media.isEmpty()) {
+            message = full;
+        } else {
+            if (!round) {
+                caption = new Text();
+                caption.title(title, postUrl);
+            }
+            message = new Text();
+            if (round) {
+                message.title(title, postUrl);
+                message.body(body, bodyEntities, premium);
+            } else {
+                message.text.append(body);
+                for (TLRPC.MessageEntity e : bodyEntities) {
+                    TLRPC.MessageEntity copy = copyOf(e, premium);
+                    if (copy != null) {
+                        message.add(copy, e.offset, e.length);
+                    }
+                }
+            }
+            message.footer();
         }
-        if (body != null) {
-            canvas.save();
-            canvas.translate(PAD, y + PAD);
-            body.draw(canvas);
-            canvas.restore();
-            y += bodyHeight;
+        if (message != null && message.text.length() > MAX_TEXT) {
+            return false;
         }
 
-        fill.setColor(0xffff8a3d);
-        canvas.drawRect(0, y, WIDTH, y + 5, fill);
-        canvas.drawText(LocaleController.getString(R.string.PotokShareSlogan), PAD, y + 74, textPaint(32, 0xff777777, false));
-        TextPaint brand = textPaint(40, 0xffe8732a, true);
-        brand.setTextAlign(Paint.Align.RIGHT);
-        canvas.drawText("typefeed", WIDTH - PAD, y + 76, brand);
-        return card;
+        long groupId = media.size() > 1 ? Utilities.random.nextLong() : 0;
+        for (int i = 0; i < media.size(); i++) {
+            MessageObject mo = media.get(i);
+            HashMap<String, String> params = null;
+            if (groupId != 0) {
+                params = new HashMap<>();
+                params.put("groupId", "" + groupId);
+                if (i == media.size() - 1) {
+                    params.put("final", "1");
+                }
+            }
+            String text = i == 0 && caption != null ? caption.text.toString() : "";
+            ArrayList<TLRPC.MessageEntity> entities = i == 0 && caption != null ? caption.entities : new ArrayList<>();
+            if (mo.messageOwner.media instanceof TLRPC.TL_messageMediaPhoto) {
+                helper.sendMessage(SendMessagesHelper.SendMessageParams.of((TLRPC.TL_photo) mo.messageOwner.media.photo, null, dialogId,
+                        null, null, text, entities, null, params, notify, scheduleDate, 0, 0, mo, false));
+            } else {
+                helper.sendMessage(SendMessagesHelper.SendMessageParams.of((TLRPC.TL_document) mo.messageOwner.media.document, null,
+                        mo.messageOwner.attachPath, dialogId, null, null, text, entities, null, params, notify, scheduleDate, 0, 0, mo, null, false));
+            }
+        }
+        if (message != null) {
+            helper.sendMessage(SendMessagesHelper.SendMessageParams.of(message.text.toString(), dialogId, null, null, null, false,
+                    message.entities, null, null, notify, scheduleDate, 0, null, false));
+        }
+        return true;
+    }
+
+    /**
+     * Текст для показа в typefeed: у полученного конверта нижняя цитата отрезается.
+     * Само сообщение не меняется.
+     */
+    public static String visibleText(TLRPC.Message message) {
+        if (message == null || message.out || message.message == null || message.entities == null) {
+            return message == null ? null : message.message;
+        }
+        String text = message.message;
+        for (TLRPC.MessageEntity e : message.entities) {
+            if (e instanceof TLRPC.TL_messageEntityTextUrl && STORE_URL.equals(e.url)
+                    && e.offset >= 0 && e.offset + e.length == text.length()) {
+                int cut = text.lastIndexOf('\n', e.offset);
+                if (cut < 0) {
+                    return text;
+                }
+                while (cut > 0 && text.charAt(cut - 1) == '\n') {
+                    cut--;
+                }
+                return text.substring(0, cut);
+            }
+        }
+        return text;
     }
 }

@@ -123,14 +123,19 @@ public class PotokShareCard {
         }
 
         void footer() {
-            // Адрес пишется открыто: по спрятанной за словом ссылке Telegram
-            // спрашивает подтверждение, и это выглядит подозрительно.
-            String footer = LocaleController.getString(R.string.PotokShareSentFrom) + " · Google Play:\n" + STORE_URL;
+            // Полное название пишется здесь, ссылкой служат именно эти слова.
+            String name = "typefeed messenger";
+            String footer = LocaleController.getString(R.string.PotokShareSentFrom).replace("typefeed", name);
             text.append("\n\n");
             int start = text.length();
             text.append(footer);
             add(new TLRPC.TL_messageEntityBlockquote(), start, footer.length());
-            add(new TLRPC.TL_messageEntityUrl(), start + footer.length() - STORE_URL.length(), STORE_URL.length());
+            int word = footer.indexOf(name);
+            if (word >= 0) {
+                TLRPC.TL_messageEntityTextUrl link = new TLRPC.TL_messageEntityTextUrl();
+                link.url = STORE_URL;
+                add(link, start + word, name.length());
+            }
         }
     }
 
@@ -258,7 +263,7 @@ public class PotokShareCard {
         }
         String text = message.message;
         for (TLRPC.MessageEntity e : message.entities) {
-            if (e.offset < 0 || e.offset + e.length != text.length()) {
+            if (e.offset < 0 || e.offset + e.length > text.length() || text.indexOf('\n', e.offset) >= 0) {
                 continue;
             }
             int cut = -1;
@@ -266,7 +271,7 @@ public class PotokShareCard {
                 // Подпись с открытой ссылкой: отделена от поста пустой строкой.
                 cut = text.lastIndexOf("\n\n", e.offset);
             } else if (e instanceof TLRPC.TL_messageEntityTextUrl && STORE_URL.equals(e.url)) {
-                // Подпись прошлой версии: ссылка спрятана за словом typefeed.
+                // Обычная подпись: ссылка спрятана за названием приложения.
                 cut = text.lastIndexOf('\n', e.offset);
             }
             if (cut >= 0) {

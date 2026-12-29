@@ -410,4 +410,9 @@
     <string name="PotokForThisChat">Для этого чата</string>
     <string name="PotokForAllChats">Для всех чатов</string>
     <string name="PotokPhotoNotLoaded">Сначала загрузите фото</string>
+    <string name="PotokShareCard">Поделиться карточкой</string>
+    <string name="PotokShareSend">Отправить</string>
+    <string name="PotokShareSource">Источник: %s</string>
+    <string name="PotokShareSentFrom">Отправлено из typefeed</string>
+    <string name="PotokShareSlogan">Все каналы в одной ленте</string>
 </resources>

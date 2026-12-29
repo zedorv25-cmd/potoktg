@@ -756,7 +756,7 @@ public class PotokFeedPostCell extends LinearLayout {
         forwardButton.setBackground(Theme.createSimpleSelectorCircleDrawable(dp(36),
             Theme.getColor(Theme.key_chat_serviceBackground, resourcesProvider),
             Theme.getColor(Theme.key_listSelector, resourcesProvider)));
-        forwardButton.setOnClickListener(v -> openForwardDialog(false));
+        forwardButton.setOnClickListener(v -> onShareClick());
 
         saveButton = new ImageView(context);
         saveButton.setImageDrawable(saveDrawable);
@@ -3119,14 +3119,6 @@ public class PotokFeedPostCell extends LinearLayout {
             openForwardDialog(true);
         });
 
-        // «Конверт»: только для открытых каналов без запрета пересылки.
-        if (!noForwards && postUrl != null && parentFragment != null) {
-            final String cardUrl = postUrl;
-            final CharSequence cardText = msgText;
-            addMenuItem(layout, org.telegram.messenger.R.string.PotokShareCard, org.telegram.messenger.R.drawable.msg_share, () ->
-                org.telegram.ui.PotokShareCard.show(parentFragment, currentChannel, groupMessages, cardText, cardUrl));
-        }
-
         // Перевести
         layout.addView(new ActionBarPopupWindow.GapView(getContext(), null), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
         ActionBarMenuSubItem translate = new ActionBarMenuSubItem(getContext(), true, false, null);
@@ -3464,6 +3456,24 @@ public class PotokFeedPostCell extends LinearLayout {
             translationShown.add(key);
             if (currentMessage != null && key.equals(translationKey())) bindTranslation();
         });
+    }
+
+    // Стрелка: сразу «конверт» (если подпись не выключена в меню ленты). Конверт есть только
+    // у открытых каналов без запрета пересылки и для поддерживаемых видов поста.
+    private void onShareClick() {
+        if (currentMessage == null || parentActivity == null) return;
+        final TLRPC.Chat channel = currentChannel;
+        final ArrayList<MessageObject> posts = currentMessages != null
+            ? new ArrayList<>(currentMessages) : new ArrayList<>(java.util.Collections.singletonList(currentMessage));
+        String username = channel != null ? channel.username : null;
+        if (parentFragment == null || username == null || !org.telegram.ui.PotokShareCard.isEnabled()
+                || org.telegram.messenger.MessagesController.getInstance(currentMessage.currentAccount).isChatNoForwards(channel)
+                || !org.telegram.ui.PotokShareCard.supports(posts)) {
+            openForwardDialog(false);
+            return;
+        }
+        final String url = "https://t.me/" + username + "/" + currentMessage.getId();
+        org.telegram.ui.PotokShareCard.share(parentFragment, channel, posts, url);
     }
 
     private void openForwardDialog(boolean noAuthor) {

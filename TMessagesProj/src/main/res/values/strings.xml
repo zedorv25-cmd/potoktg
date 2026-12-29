@@ -10957,9 +10957,8 @@
     <string name="PotokForThisChat">For this chat</string>
     <string name="PotokForAllChats">For all chats</string>
     <string name="PotokPhotoNotLoaded">Download the photo first</string>
-    <string name="PotokShareCard">Share as card</string>
-    <string name="PotokShareSend">Send</string>
-    <string name="PotokShareSource">Source: %s</string>
-    <string name="PotokShareSentFrom">Sent from typefeed</string>
-    <string name="PotokShareSlogan">All your channels in one feed</string>
+    <string name="PotokShareSentFrom">Forwarded from typefeed</string>
+    <string name="PotokShareTooLong">The post is too long, use a regular forward</string>
+    <string name="PotokShareSubtitle">with typefeed signature</string>
+    <string name="PotokShareToggle">typefeed signature</string>
 </resources>

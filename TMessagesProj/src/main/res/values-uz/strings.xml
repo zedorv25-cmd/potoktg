@@ -140,9 +140,8 @@
     <string name="PotokUpdateReadyText">Uni oʻrnatish uchun ilovani qayta ishga tushiring.</string>
     <string name="PotokUpdateRestart">Qayta ishga tushirish</string>
     <string name="PotokUpdateLater">Keyinroq</string>
-    <string name="PotokShareCard">Kartochka bilan ulashish</string>
-    <string name="PotokShareSend">Yuborish</string>
-    <string name="PotokShareSource">Manba: %s</string>
     <string name="PotokShareSentFrom">typefeed orqali yuborildi</string>
-    <string name="PotokShareSlogan">Barcha kanallar bitta lentada</string>
+    <string name="PotokShareTooLong">Post juda uzun, oddiy yuboring</string>
+    <string name="PotokShareSubtitle">typefeed belgisi bilan</string>
+    <string name="PotokShareToggle">typefeed belgisi</string>
 </resources>

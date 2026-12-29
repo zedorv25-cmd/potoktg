@@ -3119,6 +3119,14 @@ public class PotokFeedPostCell extends LinearLayout {
             openForwardDialog(true);
         });
 
+        // «Конверт»: только для открытых каналов без запрета пересылки.
+        if (!noForwards && postUrl != null && parentFragment != null) {
+            final String cardUrl = postUrl;
+            final CharSequence cardText = msgText;
+            addMenuItem(layout, org.telegram.messenger.R.string.PotokShareCard, org.telegram.messenger.R.drawable.msg_share, () ->
+                org.telegram.ui.PotokShareCard.show(parentFragment, currentChannel, groupMessages, cardText, cardUrl));
+        }
+
         // Перевести
         layout.addView(new ActionBarPopupWindow.GapView(getContext(), null), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
         ActionBarMenuSubItem translate = new ActionBarMenuSubItem(getContext(), true, false, null);

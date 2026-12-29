@@ -2290,7 +2290,7 @@ public class PotokFeedFragment extends BaseFragment implements MainTabsActivity.
         } else {
             roundVideoDurationView.setText(org.telegram.messenger.AndroidUtilities.formatShortDuration(totalSec));
         }
-        roundVideoActiveCell.setRoundVideoTimeText(roundVideoDurationView.getText());
+        roundVideoActiveCell.setRoundVideoTimeText(org.telegram.messenger.AndroidUtilities.formatShortDuration(playing ? (int) mo.audioProgressSec : (int) totalSec));
         boolean isPlayingNow = MediaController.getInstance().isPlayingMessage(mo);
         roundVideoEqualizerView.setVisibility(isPlayingNow ? View.VISIBLE : View.GONE);
         if (playing) {

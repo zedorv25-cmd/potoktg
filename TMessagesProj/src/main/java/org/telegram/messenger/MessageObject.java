@@ -5974,14 +5974,15 @@ public class MessageObject {
                 }
             } else {
                 if (messageOwner.message != null) {
+                    final String visible = org.telegram.ui.PotokShareCard.visibleText(messageOwner);
                     try {
-                        if (messageOwner.message.length() > 200) {
-                            messageText = AndroidUtilities.BAD_CHARS_MESSAGE_LONG_PATTERN.matcher(messageOwner.message).replaceAll("\u200C");
+                        if (visible.length() > 200) {
+                            messageText = AndroidUtilities.BAD_CHARS_MESSAGE_LONG_PATTERN.matcher(visible).replaceAll("\u200C");
                         } else {
-                            messageText = AndroidUtilities.BAD_CHARS_MESSAGE_PATTERN.matcher(messageOwner.message).replaceAll("\u200C");
+                            messageText = AndroidUtilities.BAD_CHARS_MESSAGE_PATTERN.matcher(visible).replaceAll("\u200C");
                         }
                     } catch (Throwable e) {
-                        messageText = messageOwner.message;
+                        messageText = visible;
                     }
                 } else {
                     messageText = messageOwner.message;
@@ -7228,6 +7229,9 @@ public class MessageObject {
         } else {
             captionSummarized = false;
             captionTranslated = false;
+            if (type != TYPE_STORY && !hasExtendedMedia()) {
+                text = org.telegram.ui.PotokShareCard.visibleText(messageOwner);
+            }
         }
         if (!isMediaEmpty() && !(getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGame) && !TextUtils.isEmpty(text)) {
             caption = Emoji.replaceEmoji(text, Theme.chat_msgTextPaint.getFontMetricsInt(), false);

@@ -3250,12 +3250,14 @@ public boolean onTouchEvent(MotionEvent ev) {
             incognitoItem.setContentDescription(LocaleController.getString(R.string.PotokIncognitoTitle));
             incognitoItem.setOnClickListener(v -> PotokIncognito.toggle(this, () -> incognitoIcon.invalidateSelf()));
         }
-        potokSortMode = false;
+        // Сортировка запоминается между запусками.
+        potokSortMode = !onlySelect && hasMainTabs && MessagesController.getMainSettings(currentAccount).getBoolean("potok_sort_mode", false);
         potokSortItem = null;
         if (!onlySelect && hasMainTabs) {
             potokSortItem = menu.addItem(9702, R.drawable.potok_sort);
             potokSortItem.setContentDescription(LocaleController.getString(R.string.PotokSortChats));
             potokSortItem.setOnClickListener(v -> potokSetSortMode(!potokSortMode));
+            potokTintSortItem();
         }
         searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);
         searchItem.setOnClickListener(v -> {
@@ -5675,6 +5677,7 @@ public boolean onTouchEvent(MotionEvent ev) {
             }
         };
         updateFilterTabs(true, false);
+        potokRestoreSortSection();
         rightSlidingDialogContainer.setOpenProgress(0f);
         contentView.addView(dialogStoriesCell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogStoriesCell.HEIGHT_IN_DP));
         contentView.addView(rightSlidingDialogContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
@@ -6910,10 +6913,9 @@ public boolean onTouchEvent(MotionEvent ev) {
         filterTabsView.animate().cancel();
         filterTabsView.animate().alpha(0f).setDuration(120).withEndAction(() -> {
             potokSortMode = on;
-            if (potokSortItem != null) {
-                potokSortItem.getIconView().setColorFilter(on
-                        ? new PorterDuffColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlueIcon), PorterDuff.Mode.SRC_IN) : null);
-            }
+            MessagesController.getMainSettings(currentAccount).edit()
+                    .putBoolean("potok_sort_mode", on).putInt("potok_sort_index", 0).apply();
+            potokTintSortItem();
             filterTabsView.resetTabId();
             viewPages[0].selectedType = 0;
             viewPages[1].selectedType = 1;
@@ -6931,6 +6933,40 @@ public boolean onTouchEvent(MotionEvent ev) {
             updateCounters(false);
             filterTabsView.animate().alpha(1f).setDuration(160).start();
         }).start();
+    }
+
+    private void potokTintSortItem() {
+        if (potokSortItem != null) {
+            potokSortItem.setIconColor(getThemedColor(potokSortMode ? Theme.key_windowBackgroundWhiteBlueIcon : Theme.key_actionBarDefaultIcon));
+        }
+    }
+
+    private void potokSaveSortSection() {
+        if (potokSortMode && viewPages != null && viewPages[0] != null) {
+            MessagesController.getMainSettings(currentAccount).edit().putInt("potok_sort_index", viewPages[0].selectedType).apply();
+        }
+    }
+
+    // После запуска открываем тот раздел сортировки, на котором человек остановился.
+    private void potokRestoreSortSection() {
+        potokTintSortItem();
+        if (!potokSortMode || filterTabsView == null || viewPages == null) {
+            return;
+        }
+        int index = MessagesController.getMainSettings(currentAccount).getInt("potok_sort_index", 0);
+        if (index < 0 || index >= getPotokActiveDialogFilters().size()) {
+            index = 0;
+        }
+        filterTabsView.selectTabWithStableId(filterTabsView.getStableId(index));
+        viewPages[0].selectedType = index;
+        viewPages[1].selectedType = index == 0 ? 1 : 0;
+        switchToCurrentSelectedMode(false);
+        viewPages[0].dialogsAdapter.notifyDataSetChanged();
+        FilterTabsView.Tab tab = filterTabsView.getTab(index);
+        applyPotokMainTabsActionBarTitle(tab);
+        if (dialogStoriesCell != null) {
+            dialogStoriesCell.applyPotokTabTitleOverride(tab == null || tab.isDefault ? null : tab.title);
+        }
     }
 
     private ArrayList<MessagesController.DialogFilter> getPotokActiveDialogFilters() {
@@ -7421,6 +7457,7 @@ public boolean onTouchEvent(MotionEvent ev) {
     @Override
     public void onPause() {
         super.onPause();
+        potokSaveSortSection();
         if (storiesBulletin != null) {
             storiesBulletin.hide();
             storiesBulletin = null;
@@ -12081,6 +12118,7 @@ public boolean onTouchEvent(MotionEvent ev) {
                 actionBar.setPopupItemsColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItemIcon), true, true);
                 actionBar.setPopupItemsSelectorColor(getThemedColor(Theme.key_dialogButtonSelector), true);
                 actionBar.updateColors();
+                potokTintSortItem();
             }
             if (statusDrawable != null) {
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);

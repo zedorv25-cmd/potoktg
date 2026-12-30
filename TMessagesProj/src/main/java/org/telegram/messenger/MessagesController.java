@@ -1258,6 +1258,7 @@ public class MessagesController extends BaseController implements NotificationCe
     public static final int POTOK_FILTER_ID_UNREAD_CHANNELS = 9001;
     public static final int POTOK_FILTER_ID_GROUPS = 9002;
     public static final int POTOK_FILTER_ID_TRAF = 9003;
+    public static final int POTOK_FILTER_ID_SORT = 9101;
 
     public static class DialogFilter {
         public int id;
@@ -2095,61 +2096,70 @@ public class MessagesController extends BaseController implements NotificationCe
                 break;
             }
         }
+        // Вкладки полосы: «Все чаты», непрочитанные, группы и папки пользователя.
+        ArrayList<DialogFilter> wanted = new ArrayList<>();
+        if (defaultFilter != null) {
+            wanted.add(defaultFilter);
+        }
+        wanted.add(potokPresetUnreadChannels);
+        wanted.add(potokPresetGroups);
+        for (int a = 0, N = dialogFilters.size(); a < N; a++) {
+            if (!dialogFilters.get(a).isDefault()) {
+                wanted.add(dialogFilters.get(a));
+            }
+        }
         if (potokMainTabsOrder == null) {
-            potokMainTabsOrder = new ArrayList<>(4);
-            // Восстанавливаем порядок, сохранённый в прошлый раз (см. savePotokMainTabsOrder()).
-            // Без этого при каждом холодном старте порядок пересобирался бы заново в
-            // фиксированной последовательности, и перестановка через "Изменить порядок"
-            // не переживала бы перезапуск приложения.
+            potokMainTabsOrder = new ArrayList<>();
+        }
+        // Пересобираем только когда изменился состав: перестановку пальцем не трогаем.
+        if (potokMainTabsOrder.size() != wanted.size() || !potokMainTabsOrder.containsAll(wanted)) {
+            potokMainTabsOrder.clear();
             String saved = getMainSettings().getString(POTOK_MAIN_TABS_ORDER_PREF, null);
             if (saved != null && saved.length() > 0) {
                 String[] parts = saved.split(",");
                 for (int a = 0; a < parts.length; a++) {
                     try {
-                        DialogFilter f = potokFilterForOrderId(Integer.parseInt(parts[a].trim()), defaultFilter);
-                        if (f != null && !potokMainTabsOrder.contains(f)) {
-                            potokMainTabsOrder.add(f);
+                        int id = Integer.parseInt(parts[a].trim());
+                        for (int b = 0, N = wanted.size(); b < N; b++) {
+                            DialogFilter f = wanted.get(b);
+                            if ((f.isDefault() ? 0 : f.id) == id && !potokMainTabsOrder.contains(f)) {
+                                potokMainTabsOrder.add(f);
+                                break;
+                            }
                         }
                     } catch (NumberFormatException ignored) {
                     }
                 }
             }
-            // Если что-то не попало из сохранённого порядка (первый запуск без сохранёнки,
-            // сохранёнка неполная/битая, либо defaultFilter ещё не был загружен на момент
-            // сохранения) — довставляем недостающее в изначальном порядке по умолчанию.
-            if (defaultFilter != null && !potokMainTabsOrder.contains(defaultFilter)) {
-                potokMainTabsOrder.add(0, defaultFilter);
+            for (int a = 0, N = wanted.size(); a < N; a++) {
+                if (!potokMainTabsOrder.contains(wanted.get(a))) {
+                    potokMainTabsOrder.add(wanted.get(a).isDefault() ? 0 : potokMainTabsOrder.size(), wanted.get(a));
+                }
             }
-            if (!potokMainTabsOrder.contains(potokPresetUnreadChannels)) {
-                potokMainTabsOrder.add(potokPresetUnreadChannels);
-            }
-            if (!potokMainTabsOrder.contains(potokPresetGroups)) {
-                potokMainTabsOrder.add(potokPresetGroups);
-            }
-            if (!potokMainTabsOrder.contains(potokPresetTraf)) {
-                potokMainTabsOrder.add(potokPresetTraf);
-            }
-        } else if (defaultFilter != null && !potokMainTabsOrder.contains(defaultFilter)) {
-            // Реальный "Все чаты" мог быть ещё не загружен на момент первого
-            // вызова (например, самый первый запуск, до ответа сервера) —
-            // как только появился, вставляем его в начало, не трогая уже
-            // сохранённый порядок остальных трёх вкладок.
-            potokMainTabsOrder.add(0, defaultFilter);
         }
         return potokMainTabsOrder;
     }
 
-    private DialogFilter potokFilterForOrderId(int id, DialogFilter defaultFilter) {
-        if (id == 0) {
-            return defaultFilter;
-        } else if (id == POTOK_FILTER_ID_UNREAD_CHANNELS) {
-            return potokPresetUnreadChannels;
-        } else if (id == POTOK_FILTER_ID_GROUPS) {
-            return potokPresetGroups;
-        } else if (id == POTOK_FILTER_ID_TRAF) {
-            return potokPresetTraf;
+    private ArrayList<DialogFilter> potokSortFilters;
+
+    // Режим сортировки: Люди, Группы, Каналы, Боты. Локальные, на сервер не уходят.
+    public ArrayList<DialogFilter> getPotokSortFilters() {
+        if (potokSortFilters == null) {
+            potokSortFilters = new ArrayList<>(4);
+            int[] flags = {DIALOG_FILTER_FLAG_CONTACTS | DIALOG_FILTER_FLAG_NON_CONTACTS, DIALOG_FILTER_FLAG_GROUPS, DIALOG_FILTER_FLAG_CHANNELS, DIALOG_FILTER_FLAG_BOTS};
+            for (int a = 0; a < flags.length; a++) {
+                DialogFilter filter = new DialogFilter();
+                filter.id = POTOK_FILTER_ID_SORT + a;
+                filter.flags = flags[a];
+                potokSortFilters.add(filter);
+            }
         }
-        return null;
+        // Названия берём каждый раз: язык приложения могли сменить.
+        int[] names = {R.string.PotokPeople, R.string.PotokGroups, R.string.PotokChannels, R.string.PotokBots};
+        for (int a = 0; a < names.length; a++) {
+            potokSortFilters.get(a).name = LocaleController.getString(names[a]);
+        }
+        return potokSortFilters;
     }
 
     private static final String POTOK_MAIN_TABS_ORDER_PREF = "potokMainTabsOrder";

@@ -123,6 +123,7 @@ public class FilterCreateActivity extends BaseFragment {
 
     private MessagesController.DialogFilter filter;
     private boolean creatingNew;
+    private static final int potok_folder_icon_button = 9801;
     private boolean doNotCloseWhenSave;
     private CharSequence newFilterName;
     private boolean newFilterAnimations = true;
@@ -428,9 +429,13 @@ public class FilterCreateActivity extends BaseFragment {
                     }
                 } else if (id == done_button) {
                     processDone();
+                } else if (id == potok_folder_icon_button) {
+                    PotokFolderIcons.showPicker(FilterCreateActivity.this, filter.id);
                 }
             }
         });
+        menu.addItem(potok_folder_icon_button, PotokFolderIcons.getIcon(currentAccount, filter.id))
+                .setContentDescription(LocaleController.getString(R.string.PotokFolderIcon));
         doneItem = menu.addItem(done_button, LocaleController.getString(R.string.Save).toUpperCase());
 
         fragmentView = new SizeNotifierFrameLayout(context) {

@@ -10961,4 +10961,10 @@
     <string name="PotokShareTooLong">The post is too long, use a regular forward</string>
     <string name="PotokShareSubtitle">with typefeed signature</string>
     <string name="PotokShareToggle">typefeed signature</string>
+    <string name="PotokSortChats">Sort chats</string>
+    <string name="PotokPeople">People</string>
+    <string name="PotokGroups">Groups</string>
+    <string name="PotokChannels">Channels</string>
+    <string name="PotokBots">Bots</string>
+    <string name="PotokFolderIcon">Folder icon</string>
 </resources>

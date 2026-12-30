@@ -3,9 +3,8 @@ package org.telegram.ui;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.PorterDuff;
-import android.view.Gravity;
-import android.widget.GridLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -45,8 +44,9 @@ public class PotokFolderIcons {
             return;
         }
         int account = fragment.getCurrentAccount();
-        GridLayout grid = new GridLayout(context);
-        grid.setColumnCount(4);
+        LinearLayout grid = new LinearLayout(context);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout row = null;
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
         builder.setTitle(LocaleController.getString(R.string.PotokFolderIcon));
         builder.setView(grid);
@@ -67,11 +67,12 @@ public class PotokFolderIcons {
                 NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.dialogFiltersUpdated);
                 dialog.dismiss();
             });
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = AndroidUtilities.dp(64);
-            lp.height = AndroidUtilities.dp(64);
-            lp.setGravity(Gravity.CENTER);
-            grid.addView(image, lp);
+            // По 4 в ряд, каждый занимает ровно четверть ширины.
+            if (i % 4 == 0) {
+                row = new LinearLayout(context);
+                grid.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, AndroidUtilities.dp(64)));
+            }
+            row.addView(image, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
         }
         grid.setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
         fragment.showDialog(dialog);

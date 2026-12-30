@@ -3250,6 +3250,13 @@ public boolean onTouchEvent(MotionEvent ev) {
             incognitoItem.setContentDescription(LocaleController.getString(R.string.PotokIncognitoTitle));
             incognitoItem.setOnClickListener(v -> PotokIncognito.toggle(this, () -> incognitoIcon.invalidateSelf()));
         }
+        potokSortMode = false;
+        potokSortItem = null;
+        if (!onlySelect && hasMainTabs) {
+            potokSortItem = menu.addItem(9702, R.drawable.potok_sort);
+            potokSortItem.setContentDescription(LocaleController.getString(R.string.PotokSortChats));
+            potokSortItem.setOnClickListener(v -> potokSetSortMode(!potokSortMode));
+        }
         searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);
         searchItem.setOnClickListener(v -> {
             showSearch(true, false, true);
@@ -3613,6 +3620,9 @@ public boolean onTouchEvent(MotionEvent ev) {
             filterTabsView.setDelegate(new FilterTabsView.FilterTabsViewDelegate() {
 
                 private void showDeleteAlert(MessagesController.DialogFilter dialogFilter) {
+        if (dialogFilter == null || dialogFilter.id >= MessagesController.POTOK_FILTER_ID_UNREAD_CHANNELS) {
+            return; // встроенные вкладки не удаляются
+        }
                     if (dialogFilter.isChatlist()) {
                         FolderBottomSheet.showForDeletion(DialogsActivity.this, dialogFilter.id, null);
                     } else {
@@ -3690,15 +3700,12 @@ public boolean onTouchEvent(MotionEvent ev) {
 
                 @Override
                 public ArrayList<MessagesController.DialogFilter> getReorderableFilters() {
-                    if (hasMainTabs) {
-                        return getMessagesController().getPotokMainTabsFilters();
-                    }
-                    return getMessagesController().getDialogFilters();
+                    return getPotokActiveDialogFilters();
                 }
 
                 @Override
                 public void onFiltersOrderChanged() {
-                    if (hasMainTabs) {
+                    if (hasMainTabs && !potokSortMode) {
                         getMessagesController().savePotokMainTabsOrder();
                     }
                 }
@@ -3767,7 +3774,7 @@ public boolean onTouchEvent(MotionEvent ev) {
 
                 @Override
                 public boolean didSelectTab(FilterTabsView.TabView tabView, boolean selected) {
-                    if (initialDialogsType != DIALOGS_TYPE_DEFAULT) {
+                    if (initialDialogsType != DIALOGS_TYPE_DEFAULT || potokSortMode) {
                         return false;
                     }
                     if (actionBar.isActionModeShowed() || storiesOverscroll != 0) {
@@ -6888,7 +6895,48 @@ public boolean onTouchEvent(MotionEvent ev) {
     // В режиме hasMainTabs верхний таббар должен показывать РОВНО 4 вкладки (Поток), а не
     // весь реальный список папок аккаунта (иначе туда подмешиваются настоящие папки пользователя
     // с сервера и получаются лишние/задвоенные вкладки). Вне hasMainTabs — обычное поведение.
+    private boolean potokSortMode;
+    private ActionBarMenuItem potokSortItem;
+
+    // Переключение полосы: обычные вкладки <-> Люди, Группы, Каналы, Боты.
+    private void potokSetSortMode(boolean on) {
+        if (potokSortMode == on || filterTabsView == null || tabsAnimationInProgress || startedTracking) {
+            return;
+        }
+        if (filterTabsView.isEditing()) {
+            filterTabsView.setIsEditing(false);
+            showDoneItem(false);
+        }
+        filterTabsView.animate().cancel();
+        filterTabsView.animate().alpha(0f).setDuration(120).withEndAction(() -> {
+            potokSortMode = on;
+            if (potokSortItem != null) {
+                potokSortItem.getIconView().setColorFilter(on
+                        ? new PorterDuffColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlueIcon), PorterDuff.Mode.SRC_IN) : null);
+            }
+            filterTabsView.resetTabId();
+            viewPages[0].selectedType = 0;
+            viewPages[1].selectedType = 1;
+            updateFilterTabs(true, false);
+            filterTabsView.selectTabWithStableId(filterTabsView.getStableId(0));
+            viewPages[0].selectedType = 0;
+            viewPages[0].setTranslationX(0);
+            switchToCurrentSelectedMode(false);
+            viewPages[0].dialogsAdapter.notifyDataSetChanged();
+            FilterTabsView.Tab tab = filterTabsView.getTab(0);
+            applyPotokMainTabsActionBarTitle(tab);
+            if (dialogStoriesCell != null) {
+                dialogStoriesCell.applyPotokTabTitleOverride(tab == null || tab.isDefault ? null : tab.title);
+            }
+            updateCounters(false);
+            filterTabsView.animate().alpha(1f).setDuration(160).start();
+        }).start();
+    }
+
     private ArrayList<MessagesController.DialogFilter> getPotokActiveDialogFilters() {
+        if (hasMainTabs && potokSortMode) {
+            return getMessagesController().getPotokSortFilters();
+        }
         if (hasMainTabs) {
             return getMessagesController().getPotokMainTabsFilters();
         }
@@ -6964,14 +7012,16 @@ public boolean onTouchEvent(MotionEvent ev) {
                     int presetIconRes = 0;
                     if (hasMainTabs) {
                         MessagesController.DialogFilter presetFilter = filters.get(a);
-                        if (presetFilter.isDefault()) {
+                        if (potokSortMode) {
+                            presetIconRes = 0; // разделы сортировки подписаны словами
+                        } else if (presetFilter.isDefault()) {
                             presetIconRes = R.drawable.potok_filter_chats;
                         } else if (presetFilter.id == MessagesController.POTOK_FILTER_ID_UNREAD_CHANNELS) {
                             presetIconRes = R.drawable.potok_filter_unread;
                         } else if (presetFilter.id == MessagesController.POTOK_FILTER_ID_GROUPS) {
                             presetIconRes = R.drawable.potok_filter_groups;
-                        } else if (presetFilter.id == MessagesController.POTOK_FILTER_ID_TRAF) {
-                            presetIconRes = R.drawable.potok_filter_traf;
+                        } else {
+                            presetIconRes = PotokFolderIcons.getIcon(currentAccount, presetFilter.id);
                         }
                     }
                     if (filters.get(a).isDefault()) {
@@ -7435,6 +7485,9 @@ public boolean onTouchEvent(MotionEvent ev) {
                 fragmentSearchFieldWatcher.toggleSearch(false);
                 fragmentSearchField.editText.clearFocus();
             }
+            return false;
+        } else if (potokSortMode) {
+            if (invoked) potokSetSortMode(false);
             return false;
         } else if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && !tabsAnimationInProgress && !filterTabsView.isAnimatingIndicator() && !startedTracking && !filterTabsView.isFirstTabSelected()) {
             if (invoked) filterTabsView.selectFirstTab();
@@ -10282,6 +10335,13 @@ public boolean onTouchEvent(MotionEvent ev) {
 
     private void showDoneItem(boolean show) {
         animatorDoneButtonVisible.setValue(show, true);
+        // Пока переставляют вкладки, значки не должны лезть на кнопку «Готово».
+        if (incognitoItem != null) {
+            incognitoItem.setVisibility(show ? View.GONE : View.VISIBLE);
+        }
+        if (potokSortItem != null) {
+            potokSortItem.setVisibility(show ? View.GONE : View.VISIBLE);
+        }
 
         if (doneItem == null) {
             return;

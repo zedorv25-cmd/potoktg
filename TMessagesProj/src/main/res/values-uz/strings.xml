@@ -144,4 +144,10 @@
     <string name="PotokShareTooLong">Post juda uzun, oddiy yuboring</string>
     <string name="PotokShareSubtitle">typefeed belgisi bilan</string>
     <string name="PotokShareToggle">typefeed belgisi</string>
+    <string name="PotokSortChats">Chatlarni saralash</string>
+    <string name="PotokPeople">Odamlar</string>
+    <string name="PotokGroups">Guruhlar</string>
+    <string name="PotokChannels">Kanallar</string>
+    <string name="PotokBots">Botlar</string>
+    <string name="PotokFolderIcon">Jild belgisi</string>
 </resources>

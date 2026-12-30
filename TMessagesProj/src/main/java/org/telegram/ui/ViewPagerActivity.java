@@ -201,7 +201,9 @@ public abstract class ViewPagerActivity extends BaseFragment {
                 continue;
             }
 
-            if (state != null) {
+            // typefeed: ленту при смене темы не сносим, она перекрашивается сама.
+            // После пересоздания её экран оставался чёрным до повторного захода.
+            if (state != null && !(state.fragment instanceof PotokFeedFragment)) {
                 state.fragment.clearViews();
             }
         }

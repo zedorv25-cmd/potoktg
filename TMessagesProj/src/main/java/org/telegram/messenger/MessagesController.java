@@ -2096,13 +2096,12 @@ public class MessagesController extends BaseController implements NotificationCe
                 break;
             }
         }
-        // Вкладки полосы: «Все чаты», непрочитанные, группы и папки пользователя.
+        // Вкладки полосы: «Все чаты», непрочитанные и папки пользователя.
         ArrayList<DialogFilter> wanted = new ArrayList<>();
         if (defaultFilter != null) {
             wanted.add(defaultFilter);
         }
         wanted.add(potokPresetUnreadChannels);
-        wanted.add(potokPresetGroups);
         for (int a = 0, N = dialogFilters.size(); a < N; a++) {
             if (!dialogFilters.get(a).isDefault()) {
                 wanted.add(dialogFilters.get(a));

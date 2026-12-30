@@ -414,4 +414,10 @@
     <string name="PotokShareTooLong">Пост слишком длинный, отправьте обычной пересылкой</string>
     <string name="PotokShareSubtitle">с подписью typefeed</string>
     <string name="PotokShareToggle">Подпись typefeed</string>
+    <string name="PotokSortChats">Сортировка чатов</string>
+    <string name="PotokPeople">Люди</string>
+    <string name="PotokGroups">Группы</string>
+    <string name="PotokChannels">Каналы</string>
+    <string name="PotokBots">Боты</string>
+    <string name="PotokFolderIcon">Значок папки</string>
 </resources>
